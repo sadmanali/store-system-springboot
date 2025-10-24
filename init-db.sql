@@ -1,0 +1,215 @@
+-- Store System Database Schema
+-- COMP5348 Group Project
+
+-- Drop tables if they exist 
+DROP TABLE IF EXISTS delivery_event CASCADE;
+DROP TABLE IF EXISTS delivery CASCADE;
+DROP TABLE IF EXISTS payment CASCADE;
+DROP TABLE IF EXISTS order_item CASCADE;
+DROP TABLE IF EXISTS orders CASCADE;
+DROP TABLE IF EXISTS stock CASCADE;
+DROP TABLE IF EXISTS warehouse CASCADE;
+DROP TABLE IF EXISTS product CASCADE;
+DROP TABLE IF EXISTS users CASCADE;
+DROP TABLE IF EXISTS order_status_type CASCADE;
+DROP TABLE IF EXISTS payment_status_type CASCADE;
+DROP TABLE IF EXISTS delivery_status_type CASCADE;
+
+-- ==================== LOOKUP TABLES ====================
+
+CREATE TABLE order_status_type (
+    code VARCHAR(20) PRIMARY KEY,
+    name VARCHAR(100) UNIQUE NOT NULL
+);
+
+INSERT INTO order_status_type (code, name) VALUES
+    ('PENDING', 'Pending Payment'),
+    ('PAID', 'Payment Successful'),
+    ('PICKUP_REQUESTED', 'Delivery Pickup Requested'),
+    ('SHIPPED', 'Shipped from Warehouse'),
+    ('IN_TRANSIT', 'In Transit to Customer'),
+    ('DELIVERED', 'Delivered'),
+    ('CANCELLED', 'Cancelled'),
+    ('REFUNDED', 'Refunded');
+
+CREATE TABLE payment_status_type (
+    code VARCHAR(20) PRIMARY KEY,
+    name VARCHAR(100) UNIQUE NOT NULL
+);
+
+INSERT INTO payment_status_type (code, name) VALUES
+    ('PENDING', 'Payment Pending'),
+    ('SUCCESS', 'Payment Successful'),
+    ('FAILED', 'Payment Failed'),
+    ('REFUNDED', 'Payment Refunded');
+
+CREATE TABLE delivery_status_type (
+    code VARCHAR(20) PRIMARY KEY,
+    name VARCHAR(100) UNIQUE NOT NULL
+);
+
+INSERT INTO delivery_status_type (code, name) VALUES
+    ('RECEIVED', 'Delivery Request Received'),
+    ('PICKED_UP', 'Picked Up from Warehouse'),
+    ('IN_TRANSIT', 'In Transit'),
+    ('DELIVERED', 'Delivered to Customer'),
+    ('LOST', 'Package Lost');
+
+-- ==================== CORE TABLES ====================
+
+CREATE TABLE users (
+    id BIGSERIAL PRIMARY KEY,
+    username VARCHAR(50) UNIQUE NOT NULL,
+    password_hash VARCHAR(255) NOT NULL,
+    email VARCHAR(100) NOT NULL,
+    full_name VARCHAR(100) NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE product (
+    id BIGSERIAL PRIMARY KEY,
+    sku VARCHAR(50) UNIQUE NOT NULL,
+    name VARCHAR(100) NOT NULL,
+    description TEXT,
+    price DECIMAL(10,2) NOT NULL CHECK (price >= 0),
+    category VARCHAR(50),
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE warehouse (
+    id BIGSERIAL PRIMARY KEY,
+    name VARCHAR(100) NOT NULL,
+    address VARCHAR(255) NOT NULL,
+    city VARCHAR(100) NOT NULL,
+    postal_code VARCHAR(20) NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE stock (
+    warehouse_id BIGINT NOT NULL REFERENCES warehouse(id),
+    product_id BIGINT NOT NULL REFERENCES product(id),
+    quantity INT NOT NULL DEFAULT 0 CHECK (quantity >= 0),
+    version INT NOT NULL DEFAULT 0,
+    last_updated TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (warehouse_id, product_id)
+);
+
+CREATE TABLE orders (
+    id BIGSERIAL PRIMARY KEY,
+    user_id BIGINT NOT NULL REFERENCES users(id),
+    status_code VARCHAR(20) NOT NULL REFERENCES order_status_type(code),
+    order_number VARCHAR(50) UNIQUE NOT NULL,
+    idempotency_key VARCHAR(100) UNIQUE NOT NULL,
+    total_amount DECIMAL(10,2) NOT NULL CHECK (total_amount >= 0),
+    order_date TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE order_item (
+    id BIGSERIAL PRIMARY KEY,
+    order_id BIGINT NOT NULL REFERENCES orders(id),
+    product_id BIGINT NOT NULL REFERENCES product(id),
+    warehouse_id BIGINT NOT NULL REFERENCES warehouse(id),
+    quantity INT NOT NULL CHECK (quantity > 0),
+    unit_price DECIMAL(10,2) NOT NULL CHECK (unit_price >= 0),
+    subtotal DECIMAL(10,2) NOT NULL CHECK (subtotal >= 0),
+    finalized BOOLEAN NOT NULL DEFAULT FALSE
+);
+
+CREATE TABLE payment (
+    id BIGSERIAL PRIMARY KEY,
+    order_id BIGINT UNIQUE NOT NULL REFERENCES orders(id),
+    status_code VARCHAR(20) NOT NULL REFERENCES payment_status_type(code),
+    payment_id VARCHAR(100) UNIQUE NOT NULL,
+    idempotency_key VARCHAR(100) UNIQUE,
+    amount DECIMAL(10,2) NOT NULL CHECK (amount >= 0),
+    payment_date TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    transaction_reference VARCHAR(255)
+);
+
+CREATE TABLE delivery (
+    id BIGSERIAL PRIMARY KEY,
+    order_id BIGINT UNIQUE NOT NULL REFERENCES orders(id),
+    status_code VARCHAR(20) NOT NULL REFERENCES delivery_status_type(code),
+    delivery_id VARCHAR(100) UNIQUE NOT NULL,
+    requested_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    picked_up_at TIMESTAMP,
+    in_transit_at TIMESTAMP,
+    delivered_at TIMESTAMP,
+    tracking_notes TEXT
+);
+
+CREATE TABLE delivery_event (
+    id BIGSERIAL PRIMARY KEY,
+    order_id BIGINT NOT NULL REFERENCES orders(id),
+    event_id VARCHAR(100) UNIQUE NOT NULL,
+    status VARCHAR(20) NOT NULL,
+    occurred_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    meta TEXT
+);
+
+-- ==================== INDEXES ====================
+
+CREATE INDEX idx_orders_user_id ON orders(user_id);
+CREATE INDEX idx_orders_status_code ON orders(status_code);
+CREATE INDEX idx_order_item_order_id ON order_item(order_id);
+CREATE INDEX idx_delivery_event_order_id ON delivery_event(order_id);
+CREATE INDEX idx_delivery_event_occurred_at ON delivery_event(occurred_at);
+
+-- ==================== SAMPLE DATA ====================
+
+-- Insert test user (password: COMP5348, hashed with BCrypt)
+-- BCrypt hash for "COMP5348"
+INSERT INTO users (username, password_hash, email, full_name) VALUES
+    ('customer', '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy', 'customer@example.com', 'Test Customer');
+
+-- Insert sample products
+INSERT INTO product (sku, name, description, price, category) VALUES
+    ('LAPTOP-001', 'MacBook Pro 16"', 'Apple MacBook Pro with M3 chip', 3499.00, 'Electronics'),
+    ('PHONE-001', 'iPhone 15 Pro', 'Latest iPhone with A17 Pro chip', 1499.00, 'Electronics'),
+    ('TABLET-001', 'iPad Air', 'iPad Air with M2 chip', 799.00, 'Electronics'),
+    ('WATCH-001', 'Apple Watch Series 9', 'Smartwatch with health tracking', 599.00, 'Electronics'),
+    ('HEADPHONE-001', 'AirPods Pro', 'Noise cancelling earbuds', 349.00, 'Audio');
+
+-- Insert warehouses
+INSERT INTO warehouse (name, address, city, postal_code) VALUES
+    ('Sydney Central Warehouse', '123 George St', 'Sydney', '2000'),
+    ('Melbourne Distribution Center', '456 Collins St', 'Melbourne', '3000'),
+    ('Brisbane Logistics Hub', '789 Queen St', 'Brisbane', '4000');
+
+-- Insert stock (distribute products across warehouses)
+INSERT INTO stock (warehouse_id, product_id, quantity, version) VALUES
+    -- Sydney warehouse
+    (1, 1, 10, 0), -- 10 MacBooks
+    (1, 2, 25, 0), -- 25 iPhones
+    (1, 3, 15, 0), -- 15 iPads
+    -- Melbourne warehouse
+    (2, 1, 5, 0),  -- 5 MacBooks
+    (2, 4, 20, 0), -- 20 Apple Watches
+    (2, 5, 30, 0), -- 30 AirPods
+    -- Brisbane warehouse
+    (3, 2, 15, 0), -- 15 iPhones
+    (3, 3, 10, 0), -- 10 iPads
+    (3, 5, 25, 0); -- 25 AirPods
+
+-- ==================== TRIGGERS ====================
+
+-- Update orders.updated_at on any change
+CREATE OR REPLACE FUNCTION update_modified_column()
+RETURNS TRIGGER AS $$
+BEGIN
+    NEW.updated_at = CURRENT_TIMESTAMP;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER update_orders_modtime
+    BEFORE UPDATE ON orders
+    FOR EACH ROW
+    EXECUTE FUNCTION update_modified_column();
+
+-- Update stock.last_updated on any change
+CREATE TRIGGER update_stock_modtime
+    BEFORE UPDATE ON stock
+    FOR EACH ROW
+    EXECUTE FUNCTION update_modified_column();

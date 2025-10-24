@@ -1,0 +1,77 @@
+services:
+  # PostgreSQL Database
+  postgres:
+    image: postgres:15
+    container_name: store_postgres
+    environment:
+      POSTGRES_DB: storedb
+      POSTGRES_USER: storeuser
+      POSTGRES_PASSWORD: storepass
+    ports:
+      - "5439:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./init-db.sql:/docker-entrypoint-initdb.d/init-db.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U storeuser -d storedb"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Store Application (Main Service)
+  store:
+    build: ./store-service
+    container_name: store_service
+    ports:
+      - "8090:8080"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/storedb
+      SPRING_DATASOURCE_USERNAME: storeuser
+      SPRING_DATASOURCE_PASSWORD: storepass
+      BANK_SERVICE_URL: http://bank:8081
+      DELIVERY_SERVICE_URL: http://delivery:8082
+      EMAIL_SERVICE_URL: http://email:8083
+    depends_on:
+      postgres:
+        condition: service_healthy
+      bank:
+        condition: service_started
+      delivery:
+        condition: service_started
+      email:
+        condition: service_started
+
+  # Bank Service
+  bank:
+    build: ./bank-service
+    container_name: bank_service
+    ports:
+      - "8081:8081"
+    environment:
+      SERVER_PORT: 8081
+
+  # DeliveryCo Service
+  delivery:
+    build: ./delivery-service
+    container_name: delivery_service
+    ports:
+      - "8082:8082"
+    environment:
+      SERVER_PORT: 8082
+      STORE_CALLBACK_URL: http://store:8090/delivery/status-callback
+
+  # Email Service
+  email:
+    build: ./email-service
+    container_name: email_service
+    ports:
+      - "8083:8083"
+    environment:
+      SERVER_PORT: 8083
+
+volumes:
+  postgres_data:
+
+networks:
+  default:
+    name: store_network
