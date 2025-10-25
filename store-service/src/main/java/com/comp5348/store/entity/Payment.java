@@ -1,17 +1,11 @@
 package com.comp5348.store.entity;
 
 import jakarta.persistence.*;
-import lombok.AllArgsConstructor;
-import lombok.Data;
-import lombok.NoArgsConstructor;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 @Entity
 @Table(name = "payment")
-@Data
-@NoArgsConstructor
-@AllArgsConstructor
 public class Payment {
     
     @Id
@@ -38,4 +32,44 @@ public class Payment {
     
     @Column(name = "transaction_reference")
     private String transactionReference;
+    
+    // Constructors
+    public Payment() {}
+    
+    public Payment(Long id, Long orderId, String statusCode, String paymentId, String idempotencyKey, 
+                   BigDecimal amount, LocalDateTime paymentDate, String transactionReference) {
+        this.id = id;
+        this.orderId = orderId;
+        this.statusCode = statusCode;
+        this.paymentId = paymentId;
+        this.idempotencyKey = idempotencyKey;
+        this.amount = amount;
+        this.paymentDate = paymentDate;
+        this.transactionReference = transactionReference;
+    }
+    
+    // Getters and Setters
+    public Long getId() { return id; }
+    public void setId(Long id) { this.id = id; }
+    
+    public Long getOrderId() { return orderId; }
+    public void setOrderId(Long orderId) { this.orderId = orderId; }
+    
+    public String getStatusCode() { return statusCode; }
+    public void setStatusCode(String statusCode) { this.statusCode = statusCode; }
+    
+    public String getPaymentId() { return paymentId; }
+    public void setPaymentId(String paymentId) { this.paymentId = paymentId; }
+    
+    public String getIdempotencyKey() { return idempotencyKey; }
+    public void setIdempotencyKey(String idempotencyKey) { this.idempotencyKey = idempotencyKey; }
+    
+    public BigDecimal getAmount() { return amount; }
+    public void setAmount(BigDecimal amount) { this.amount = amount; }
+    
+    public LocalDateTime getPaymentDate() { return paymentDate; }
+    public void setPaymentDate(LocalDateTime paymentDate) { this.paymentDate = paymentDate; }
+    
+    public String getTransactionReference() { return transactionReference; }
+    public void setTransactionReference(String transactionReference) { this.transactionReference = transactionReference; }
 }

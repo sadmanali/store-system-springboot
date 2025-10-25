@@ -1,16 +1,10 @@
 package com.comp5348.store.entity;
 
 import jakarta.persistence.*;
-import lombok.AllArgsConstructor;
-import lombok.Data;
-import lombok.NoArgsConstructor;
 import java.time.LocalDateTime;
 
 @Entity
 @Table(name = "delivery")
-@Data
-@NoArgsConstructor
-@AllArgsConstructor
 public class Delivery {
     
     @Id
@@ -40,4 +34,48 @@ public class Delivery {
     
     @Column(name = "tracking_notes", columnDefinition = "TEXT")
     private String trackingNotes;
+    
+    // Constructors
+    public Delivery() {}
+    
+    public Delivery(Long id, Long orderId, String statusCode, String deliveryId, LocalDateTime requestedAt, 
+                    LocalDateTime pickedUpAt, LocalDateTime inTransitAt, LocalDateTime deliveredAt, String trackingNotes) {
+        this.id = id;
+        this.orderId = orderId;
+        this.statusCode = statusCode;
+        this.deliveryId = deliveryId;
+        this.requestedAt = requestedAt;
+        this.pickedUpAt = pickedUpAt;
+        this.inTransitAt = inTransitAt;
+        this.deliveredAt = deliveredAt;
+        this.trackingNotes = trackingNotes;
+    }
+    
+    // Getters and Setters
+    public Long getId() { return id; }
+    public void setId(Long id) { this.id = id; }
+    
+    public Long getOrderId() { return orderId; }
+    public void setOrderId(Long orderId) { this.orderId = orderId; }
+    
+    public String getStatusCode() { return statusCode; }
+    public void setStatusCode(String statusCode) { this.statusCode = statusCode; }
+    
+    public String getDeliveryId() { return deliveryId; }
+    public void setDeliveryId(String deliveryId) { this.deliveryId = deliveryId; }
+    
+    public LocalDateTime getRequestedAt() { return requestedAt; }
+    public void setRequestedAt(LocalDateTime requestedAt) { this.requestedAt = requestedAt; }
+    
+    public LocalDateTime getPickedUpAt() { return pickedUpAt; }
+    public void setPickedUpAt(LocalDateTime pickedUpAt) { this.pickedUpAt = pickedUpAt; }
+    
+    public LocalDateTime getInTransitAt() { return inTransitAt; }
+    public void setInTransitAt(LocalDateTime inTransitAt) { this.inTransitAt = inTransitAt; }
+    
+    public LocalDateTime getDeliveredAt() { return deliveredAt; }
+    public void setDeliveredAt(LocalDateTime deliveredAt) { this.deliveredAt = deliveredAt; }
+    
+    public String getTrackingNotes() { return trackingNotes; }
+    public void setTrackingNotes(String trackingNotes) { this.trackingNotes = trackingNotes; }
 }
