@@ -1,0 +1,21 @@
+server:
+  port: 8081
+
+spring:
+  application:
+    name: bank-service
+  datasource:
+    url: jdbc:postgresql://localhost:5439/storedb
+    username: storeuser
+    password: storepass
+  jpa:
+    hibernate:
+      ddl-auto: none   # we'll create tables later or via migrations
+    open-in-view: false
+    show-sql: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
