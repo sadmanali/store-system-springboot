@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Order Status - Store System</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        .timeline { position: relative; padding-left: 30px; }
+        .timeline::before { content: ''; position: absolute; left: 15px; top: 0; bottom: 0; width: 2px; background: #dee2e6; }
+        .timeline-item { position: relative; margin-bottom: 20px; }
+        .timeline-item::before { content: ''; position: absolute; left: -8px; top: 5px; width: 12px; height: 12px; border-radius: 50%; background: #0d6efd; }
+        .timeline-item.completed::before { background: #198754; }
+        .timeline-item.current::before { background: #ffc107; }
+    </style>
+</head>
+<body class="bg-light">
+    <nav class="navbar navbar-expand-lg navbar-dark bg-primary">
+        <div class="container">
+            <a class="navbar-brand" href="/">
+                <i class="fas fa-store me-2"></i>Store System
+            </a>
+            <div class="navbar-nav ms-auto">
+                <span class="navbar-text">
+                    Welcome, <span th:text="${user.fullName}">User</span>
+                </span>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container mt-4">
+        <div class="row">
+            <div class="col-md-8">
+                <div class="card">
+                    <div class="card-header">
+                        <h4><i class="fas fa-list me-2"></i>Order Status</h4>
+                    </div>
+                    <div class="card-body">
+                        <div class="row mb-4">
+                            <div class="col-md-6">
+                                <h5>Order Information</h5>
+                                <table class="table table-borderless">
+                                    <tr>
+                                        <td><strong>Order ID:</strong></td>
+                                        <td th:text="${orderId}">ORD-001</td>
+                                    </tr>
+                                    <tr>
+                                        <td><strong>Status:</strong></td>
+                                        <td>
+                                            <span class="badge bg-warning" th:text="${status}">IN_TRANSIT</span>
+                                        </td>
+                                    </tr>
+                                </table>
+                            </div>
+                            <div class="col-md-6">
+                                <h5>Delivery Timeline</h5>
+                                <div class="timeline">
+                                    <div th:each="item, iterStat : ${timeline}" 
+                                         th:class="'timeline-item' + (${iterStat.index < 3} ? ' completed' : (${iterStat.index == 3} ? ' current' : ''))">
+                                        <div th:text="${item}">Timeline item</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="d-grid gap-2 d-md-flex justify-content-md-center">
+                            <a href="/order-form" class="btn btn-outline-primary me-md-2">
+                                <i class="fas fa-plus me-2"></i>Place New Order
+                            </a>
+                            <button type="button" class="btn btn-danger" 
+                                    th:onclick="'cancelOrder(\'' + ${orderId} + '\')'"
+                                    th:disabled="${status == 'DELIVERED' or status == 'SHIPPED'}">
+                                <i class="fas fa-times me-2"></i>Cancel Order
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="col-md-4">
+                <div class="card">
+                    <div class="card-header">
+                        <h5><i class="fas fa-info-circle me-2"></i>Order Status Guide</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="mb-3">
+                            <span class="badge bg-secondary me-2">PENDING</span>
+                            <small>Order placed, awaiting payment</small>
+                        </div>
+                        <div class="mb-3">
+                            <span class="badge bg-primary me-2">PAID</span>
+                            <small>Payment confirmed</small>
+                        </div>
+                        <div class="mb-3">
+                            <span class="badge bg-info me-2">SHIPPED</span>
+                            <small>Package picked up from warehouse</small>
+                        </div>
+                        <div class="mb-3">
+                            <span class="badge bg-warning me-2">IN_TRANSIT</span>
+                            <small>Package in transit to customer</small>
+                        </div>
+                        <div class="mb-3">
+                            <span class="badge bg-success me-2">DELIVERED</span>
+                            <small>Package delivered successfully</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <footer class="bg-light mt-5 py-4">
+        <div class="container text-center">
+            <p class="text-muted mb-0">Store System - COMP5348 Group Project</p>
+        </div>
+    </footer>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        function cancelOrder(orderId) {
+            if (confirm('Are you sure you want to cancel this order?')) {
+                // Submit cancellation form
+                const form = document.createElement('form');
+                form.method = 'POST';
+                form.action = '/cancel-order';
+                document.body.appendChild(form);
+                form.submit();
+            }
+        }
+    </script>
+</body>
+</html>
