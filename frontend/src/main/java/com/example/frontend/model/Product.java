@@ -9,7 +9,7 @@ public class Product {
     private String description;
     private BigDecimal price;
     private String category;
-    private java.time.LocalDateTime createdAt;  // 对应数据库的created_at字段
+    private java.time.LocalDateTime createdAt;
 
     // Constructors
     public Product() {}

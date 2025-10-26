@@ -4,10 +4,10 @@ public class User {
     private Long id;
     private String username;
     private String password;
-    private String passwordHash;  // 对应数据库的password_hash字段
+    private String passwordHash;
     private String email;
-    private String fullName;      // 对应数据库的full_name字段
-    private java.time.LocalDateTime createdAt;  // 对应数据库的created_at字段
+    private String fullName;
+    private java.time.LocalDateTime createdAt;
 
     // Constructors
     public User() {}

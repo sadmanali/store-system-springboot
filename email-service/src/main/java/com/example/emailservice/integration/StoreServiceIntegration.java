@@ -1,13 +1,14 @@
 package com.example.emailservice.integration;
 
 import com.example.emailservice.dto.EmailRequest;
+import com.example.emailservice.model.EmailType;
 import com.example.emailservice.producer.EmailMessageProducer;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 /**
- * Store Service集成示例
- * 这个类展示了Store Service如何通过RabbitMQ发送邮件消息
+ * Store Service Integration Example
+ * This class demonstrates how Store Service can send email messages via RabbitMQ
  */
 @Component
 public class StoreServiceIntegration {
@@ -16,7 +17,7 @@ public class StoreServiceIntegration {
     private EmailMessageProducer emailMessageProducer;
     
     /**
-     * 1. 订单确认邮件
+     * 1. Order confirmation email
      */
     public void sendOrderConfirmationEmail(Long orderId, String customerEmail, String customerName) {
         EmailRequest emailRequest = new EmailRequest(
@@ -26,16 +27,15 @@ public class StoreServiceIntegration {
             "Thank you for your order! Your order #" + orderId + " has been confirmed.\n\n" +
             "We will send you another email when your order ships.\n\n" +
             "Best regards,\nStore Team",
-            "ORDER_CONFIRMED",
+            EmailType.ORDER_CONFIRMED,
             orderId
         );
         
-        // 发送到RabbitMQ队列（异步）
         emailMessageProducer.sendEmailMessage(emailRequest);
     }
     
     /**
-     * 2. 支付失败通知
+     * 2. Payment failed notification
      */
     public void sendPaymentFailedEmail(Long orderId, String customerEmail, String customerName) {
         EmailRequest emailRequest = new EmailRequest(
@@ -45,7 +45,7 @@ public class StoreServiceIntegration {
             "Unfortunately, we were unable to process your payment for order #" + orderId + ".\n\n" +
             "Please check your payment details and try again, or contact your bank.\n\n" +
             "Best regards,\nStore Team",
-            "PAYMENT_FAILED",
+            EmailType.PAYMENT_FAILED,
             orderId
         );
         
@@ -53,7 +53,7 @@ public class StoreServiceIntegration {
     }
     
     /**
-     * 3. 仓库取货通知
+     * 3. Package pickup notification
      */
     public void sendPickedUpEmail(Long orderId, String customerEmail, String customerName) {
         EmailRequest emailRequest = new EmailRequest(
@@ -63,7 +63,7 @@ public class StoreServiceIntegration {
             "Great news! Your order #" + orderId + " has been picked up from our warehouse.\n\n" +
             "Your package is now on its way to you!\n\n" +
             "Best regards,\nStore Team",
-            "PICKED_UP",
+            EmailType.PICKED_UP,
             orderId
         );
         
@@ -71,7 +71,7 @@ public class StoreServiceIntegration {
     }
     
     /**
-     * 4. 运输中通知
+     * 4. In transit notification
      */
     public void sendInTransitEmail(Long orderId, String customerEmail, String customerName) {
         EmailRequest emailRequest = new EmailRequest(
@@ -81,7 +81,7 @@ public class StoreServiceIntegration {
             "Your order #" + orderId + " is now in transit and on its way to you!\n\n" +
             "You can track your package using the tracking number provided.\n\n" +
             "Best regards,\nStore Team",
-            "IN_TRANSIT",
+            EmailType.IN_TRANSIT,
             orderId
         );
         
@@ -89,7 +89,7 @@ public class StoreServiceIntegration {
     }
     
     /**
-     * 5. 配送完成通知
+     * 5. Delivery completed notification
      */
     public void sendDeliveredEmail(Long orderId, String customerEmail, String customerName) {
         EmailRequest emailRequest = new EmailRequest(
@@ -99,7 +99,7 @@ public class StoreServiceIntegration {
             "Great news! Your order #" + orderId + " has been successfully delivered.\n\n" +
             "Thank you for shopping with us!\n\n" +
             "Best regards,\nStore Team",
-            "DELIVERED",
+            EmailType.DELIVERED,
             orderId
         );
         
@@ -107,7 +107,7 @@ public class StoreServiceIntegration {
     }
     
     /**
-     * 6. 订单取消确认
+     * 6. Order cancellation confirmation
      */
     public void sendOrderCancelledEmail(Long orderId, String customerEmail, String customerName) {
         EmailRequest emailRequest = new EmailRequest(
@@ -117,7 +117,7 @@ public class StoreServiceIntegration {
             "Your order #" + orderId + " has been successfully cancelled.\n\n" +
             "A refund will be processed within 2-3 business days.\n\n" +
             "Best regards,\nStore Team",
-            "ORDER_CANCELLED",
+            EmailType.ORDER_CANCELLED,
             orderId
         );
         
@@ -125,7 +125,7 @@ public class StoreServiceIntegration {
     }
     
     /**
-     * 7. 退款处理通知
+     * 7. Refund processed notification
      */
     public void sendRefundProcessedEmail(Long orderId, String customerEmail, String customerName, Double refundAmount) {
         EmailRequest emailRequest = new EmailRequest(
@@ -135,7 +135,7 @@ public class StoreServiceIntegration {
             "Your refund of $" + refundAmount + " for order #" + orderId + " has been processed.\n\n" +
             "The refund will appear in your account within 2-3 business days.\n\n" +
             "Best regards,\nStore Team",
-            "REFUND_ISSUED",
+            EmailType.PACKAGE_LOST_REFUND,
             orderId
         );
         

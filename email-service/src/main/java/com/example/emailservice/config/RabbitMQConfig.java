@@ -12,12 +12,12 @@ import org.springframework.context.annotation.Configuration;
 @Configuration
 public class RabbitMQConfig {
 
-    // 队列名称常量
+    // Queue name constants
     public static final String EMAIL_QUEUE = "email.queue";
     public static final String EMAIL_EXCHANGE = "email.exchange";
     public static final String EMAIL_ROUTING_KEY = "email.routing.key";
 
-    // 死信队列配置
+    // Dead letter queue configuration
     public static final String EMAIL_DLQ = "email.dlq";
     public static final String EMAIL_DLX = "email.dlx";
 
@@ -41,7 +41,7 @@ public class RabbitMQConfig {
         return factory;
     }
 
-    // 主队列
+    // Main queue
     @Bean
     public Queue emailQueue() {
         return QueueBuilder.durable(EMAIL_QUEUE)
@@ -50,13 +50,13 @@ public class RabbitMQConfig {
                 .build();
     }
 
-    // 主交换机
+    // Main exchange
     @Bean
     public DirectExchange emailExchange() {
         return new DirectExchange(EMAIL_EXCHANGE);
     }
 
-    // 绑定主队列到交换机
+    // Bind main queue to exchange
     @Bean
     public Binding emailBinding() {
         return BindingBuilder
@@ -65,19 +65,19 @@ public class RabbitMQConfig {
                 .with(EMAIL_ROUTING_KEY);
     }
 
-    // 死信队列
+    // Dead letter queue
     @Bean
     public Queue emailDlq() {
         return QueueBuilder.durable(EMAIL_DLQ).build();
     }
 
-    // 死信交换机
+    // Dead letter exchange
     @Bean
     public DirectExchange emailDlx() {
         return new DirectExchange(EMAIL_DLX);
     }
 
-    // 绑定死信队列
+    // Bind dead letter queue
     @Bean
     public Binding emailDlqBinding() {
         return BindingBuilder

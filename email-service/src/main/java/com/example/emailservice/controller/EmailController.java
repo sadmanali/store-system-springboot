@@ -16,14 +16,12 @@ public class EmailController {
     @Autowired
     private EmailService emailService;
 
-    // 保留REST API作为备用或测试用途
     @PostMapping("/send")
     public ResponseEntity<EmailResponse> sendEmail(@Valid @RequestBody EmailRequest emailRequest) {
         try {
             EmailResponse response = emailService.sendEmail(emailRequest);
             return ResponseEntity.ok(response);
         } catch (Exception e) {
-            // Return error response
             EmailResponse errorResponse = new EmailResponse();
             errorResponse.setMessageId("ERROR-" + System.currentTimeMillis());
             errorResponse.setStatus("FAILED");
@@ -32,7 +30,6 @@ public class EmailController {
         }
     }
 
-    // 健康检查端点
     @GetMapping("/health")
     public ResponseEntity<String> health() {
         return ResponseEntity.ok("EmailService is running with RabbitMQ");

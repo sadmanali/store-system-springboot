@@ -35,7 +35,7 @@
                                 <select class="form-select" id="productId" th:field="*{productId}" required>
                                     <option value="">Choose a product...</option>
                                     <option th:each="product : ${products}" 
-                                            th:value="${product.id}" 
+                                            th:value="${product.productId}" 
                                             th:text="${product.name + ' - $' + product.price}">
                                     </option>
                                 </select>

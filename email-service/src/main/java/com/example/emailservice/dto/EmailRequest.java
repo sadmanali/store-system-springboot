@@ -1,5 +1,6 @@
 package com.example.emailservice.dto;
 
+import com.example.emailservice.model.EmailType;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -15,8 +16,8 @@ public class EmailRequest {
     @NotBlank(message = "Body is required")
     private String body;
     
-    @NotBlank(message = "Type is required")
-    private String type;
+    @NotNull(message = "Email type is required")
+    private EmailType type;
     
     @NotNull(message = "Order ID is required")
     private Long orderId;
@@ -24,7 +25,7 @@ public class EmailRequest {
     // Constructors
     public EmailRequest() {}
 
-    public EmailRequest(String to, String subject, String body, String type, Long orderId) {
+    public EmailRequest(String to, String subject, String body, EmailType type, Long orderId) {
         this.to = to;
         this.subject = subject;
         this.body = body;
@@ -57,11 +58,11 @@ public class EmailRequest {
         this.body = body;
     }
 
-    public String getType() {
+    public EmailType getType() {
         return type;
     }
 
-    public void setType(String type) {
+    public void setType(EmailType type) {
         this.type = type;
     }
 

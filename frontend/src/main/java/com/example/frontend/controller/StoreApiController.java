@@ -11,9 +11,9 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * 前端模拟Store API控制器
- * 注意：这只是前端演示用的模拟实现
- * 实际的Store Service逻辑由队友负责
+ * Frontend Mock Store API Controller
+ * Note: This is just a mock implementation for frontend demonstration
+ * The actual Store Service logic is handled by teammates
  */
 @RestController
 @RequestMapping("/api")
@@ -31,7 +31,6 @@ public class StoreApiController {
 
     @PostMapping("/auth/login")
     public ResponseEntity<?> login(@RequestBody LoginRequest request) {
-        // 简单认证逻辑
         if ("customer".equals(request.getUsername()) && "COMP5348".equals(request.getPassword())) {
             LoginResponse response = new LoginResponse(
                 UUID.randomUUID().toString(),
@@ -50,7 +49,6 @@ public class StoreApiController {
             @RequestHeader("X-Idempotency-Key") String idempotencyKey,
             @RequestBody OrderRequest request) {
         
-        // 简单模拟 - 实际逻辑由Store Service处理
         OrderResponse response = new OrderResponse();
         response.setOrderId(123);
         response.setOrderNumber("ORD-" + System.currentTimeMillis());
@@ -64,7 +62,6 @@ public class StoreApiController {
 
     @GetMapping("/orders/{orderId}")
     public ResponseEntity<?> getOrder(@PathVariable Integer orderId) {
-        // 简单模拟 - 实际数据由Store Service提供
         OrderResponse response = new OrderResponse();
         response.setOrderId(orderId);
         response.setOrderNumber("ORD-" + orderId);
@@ -78,7 +75,6 @@ public class StoreApiController {
 
     @PostMapping("/orders/{orderId}/cancel")
     public ResponseEntity<?> cancelOrder(@PathVariable Integer orderId) {
-        // 简单模拟 - 实际逻辑由Store Service处理
         return ResponseEntity.ok("Order cancelled and refund initiated");
     }
 
@@ -92,7 +88,6 @@ public class StoreApiController {
             @PathVariable Integer productId,
             @RequestParam Integer quantity) {
         
-        // 简单模拟 - 实际库存检查由Store Service处理
         AvailabilityResponse response = new AvailabilityResponse(true, Arrays.asList());
         return ResponseEntity.ok(response);
     }

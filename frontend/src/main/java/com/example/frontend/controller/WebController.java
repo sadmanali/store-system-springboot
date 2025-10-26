@@ -50,7 +50,6 @@ public class WebController {
     public String processLogin(@ModelAttribute User user, Model model) {
         // Simple authentication (as per requirements: username=customer, password=COMP5348)
         if ("customer".equals(user.getUsername()) && "COMP5348".equals(user.getPassword())) {
-            // Set user session
             User authenticatedUser = new User(1L, "customer", "customer@example.com", "Test Customer");
             model.addAttribute("user", authenticatedUser);
             return "redirect:/order-form";
