@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Email Logs - Store System</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+</head>
+<body class="bg-light">
+    <nav class="navbar navbar-expand-lg navbar-dark bg-primary">
+        <div class="container">
+            <a class="navbar-brand" href="/">
+                <i class="fas fa-store me-2"></i>Store System
+            </a>
+            <div class="navbar-nav ms-auto">
+                <a class="nav-link" href="/orders">
+                    <i class="fas fa-list me-1"></i>All Orders
+                </a>
+                <a class="nav-link active" href="/email-logs">
+                    <i class="fas fa-envelope me-1"></i>Email Logs
+                </a>
+                <span class="navbar-text ms-3">
+                    Welcome, <span th:text="${user.fullName}">User</span>
+                </span>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container mt-4">
+        <div class="row">
+            <div class="col-12">
+                <div class="card">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <h4><i class="fas fa-envelope me-2"></i>Email Notification Logs</h4>
+                        <div>
+                            <form th:action="@{/clear-logs}" method="post" class="d-inline">
+                                <button type="submit" class="btn btn-outline-warning btn-sm">
+                                    <i class="fas fa-trash me-1"></i>Clear Logs
+                                </button>
+                            </form>
+                            <a href="/order-status" class="btn btn-outline-primary btn-sm ms-2">
+                                <i class="fas fa-arrow-left me-1"></i>Back to Orders
+                            </a>
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        <div class="table-responsive">
+                            <table class="table table-striped table-hover">
+                                <thead class="table-dark">
+                                    <tr>
+                                        <th>ID</th>
+                                        <th>Timestamp</th>
+                                        <th>Type</th>
+                                        <th>Order ID</th>
+                                        <th>Recipient</th>
+                                        <th>Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr th:each="log : ${emailLogs}">
+                                        <td th:text="${log.id}">1</td>
+                                        <td th:text="${log.timestamp}">2024-01-15 10:30:00</td>
+                                        <td>
+                                            <span class="badge" 
+                                                  th:classappend="${log.type == 'ORDER_CONFIRMED'} ? 'bg-success' : 
+                                                                  (${log.type == 'PAYMENT_FAILED'} ? 'bg-danger' : 
+                                                                   (${log.type == 'PICKED_UP'} ? 'bg-info' : 
+                                                                    (${log.type == 'IN_TRANSIT'} ? 'bg-warning' : 
+                                                                     (${log.type == 'DELIVERED'} ? 'bg-success' : 
+                                                                      (${log.type == 'PACKAGE_LOST'} ? 'bg-danger' : 
+                                                                       (${log.type == 'REFUND_ISSUED'} ? 'bg-warning' :
+                                                                        (${log.type == 'ORDER_CANCELLED'} ? 'bg-secondary' : 'bg-primary')))))))"
+                                                  th:text="${log.type}">ORDER_CONFIRMED</span>
+                                        </td>
+                                        <td>
+                                            <a href="/order-status" class="text-decoration-none">
+                                                <i class="fas fa-link me-1"></i>
+                                                <span th:text="${log.orderId}">ORD-001</span>
+                                            </a>
+                                        </td>
+                                        <td th:text="${log.recipient}">customer@example.com</td>
+                                        <td>
+                                            <span class="badge bg-success" th:text="${log.status}">SENT</span>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        
+                        <div class="mt-4">
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <h6>Email Type Legend</h6>
+                                    <div class="d-flex flex-wrap gap-2">
+                                        <span class="badge bg-success">ORDER_CONFIRMED</span>
+                                        <span class="badge bg-danger">PAYMENT_FAILED</span>
+                                        <span class="badge bg-info">PICKED_UP</span>
+                                        <span class="badge bg-warning">IN_TRANSIT</span>
+                                        <span class="badge bg-success">DELIVERED</span>
+                                        <span class="badge bg-danger">PACKAGE_LOST</span>
+                                        <span class="badge bg-warning">REFUND_ISSUED</span>
+                                        <span class="badge bg-secondary">ORDER_CANCELLED</span>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <h6>Statistics</h6>
+                                    <p class="mb-1">Total Emails: <strong th:text="${#lists.size(emailLogs)}">7</strong></p>
+                                    <p class="mb-1">Success Rate: <strong>100%</strong></p>
+                                    <p class="mb-0">Last Updated: <strong th:text="${#dates.format(#dates.createNow(), 'yyyy-MM-dd HH:mm:ss')}">2024-01-16 15:30:00</strong></p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <footer class="bg-light mt-5 py-4">
+        <div class="container text-center">
+            <p class="text-muted mb-0">Store System - COMP5348 Group Project</p>
+        </div>
+    </footer>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

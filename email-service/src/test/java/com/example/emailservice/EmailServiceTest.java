@@ -49,12 +49,29 @@ public class EmailServiceTest {
     }
 
     @Test
-    public void testPackageLostRefundEmail() {
+    public void testPackageLostEmail() {
         EmailRequest request = new EmailRequest(
             "customer@example.com",
-            "Package Lost - Refund Issued",
+            "Package Lost Notification",
             "Test body",
-            EmailType.PACKAGE_LOST_REFUND,
+            EmailType.PACKAGE_LOST,
+            12345L
+        );
+
+        EmailResponse response = emailService.sendEmail(request);
+        
+        assertNotNull(response);
+        assertEquals("SENT", response.getStatus());
+        assertNotNull(response.getMessageId());
+    }
+
+    @Test
+    public void testRefundIssuedEmail() {
+        EmailRequest request = new EmailRequest(
+            "customer@example.com",
+            "Refund Issued Notification",
+            "Test body",
+            EmailType.REFUND_ISSUED,
             12345L
         );
 

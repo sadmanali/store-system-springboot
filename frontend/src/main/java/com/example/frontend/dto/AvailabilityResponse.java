@@ -31,6 +31,11 @@ public class AvailabilityResponse {
         this.warehouses = warehouses;
     }
 
+    // Helper method
+    public boolean isAvailable() {
+        return available != null && available;
+    }
+
     public static class WarehouseInfo {
         private Integer warehouseId;
         private String warehouseName;

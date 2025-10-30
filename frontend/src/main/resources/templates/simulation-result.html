@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simulation Result - Store System</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+</head>
+<body class="bg-light">
+    <nav class="navbar navbar-expand-lg navbar-dark bg-primary">
+        <div class="container">
+            <a class="navbar-brand" href="/">
+                <i class="fas fa-store me-2"></i>Store System
+            </a>
+            <div class="navbar-nav ms-auto">
+                <a class="nav-link" href="/orders">
+                    <i class="fas fa-list me-1"></i>All Orders
+                </a>
+                <a class="nav-link" href="/email-logs">
+                    <i class="fas fa-envelope me-1"></i>Email Logs
+                </a>
+                <span class="navbar-text ms-3">
+                    Welcome, <span th:text="${user.fullName}">User</span>
+                </span>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container mt-4">
+        <div class="row justify-content-center">
+            <div class="col-md-8">
+                <div class="card">
+                    <div class="card-header" th:classappend="${scenario == 'Payment Failure'} ? 'bg-danger text-white' : 'bg-warning text-dark'">
+                        <h4>
+                            <i class="fas fa-flask me-2" th:classappend="${scenario == 'Payment Failure'} ? 'fa-credit-card' : 'fa-exclamation-triangle'"></i>
+                            <span th:text="${scenario}">Simulation Result</span>
+                        </h4>
+                    </div>
+                    <div class="card-body">
+                        <div class="alert" th:classappend="${scenario == 'Payment Failure'} ? 'alert-danger' : 'alert-warning'" role="alert">
+                            <i class="fas fa-info-circle me-2"></i>
+                            <span th:text="${message}">Simulation message</span>
+                        </div>
+                        
+                        <div class="row">
+                            <div class="col-md-6">
+                                <h5>What Happened?</h5>
+                                <ul class="list-unstyled" th:if="${scenario == 'Payment Failure'}">
+                                    <li><i class="fas fa-credit-card text-danger me-2"></i>Payment processing attempted</li>
+                                    <li><i class="fas fa-times text-danger me-2"></i>Bank declined the transaction</li>
+                                    <li><i class="fas fa-undo text-danger me-2"></i>Order automatically cancelled</li>
+                                    <li><i class="fas fa-box text-danger me-2"></i>Stock reservation released</li>
+                                </ul>
+                                <ul class="list-unstyled" th:if="${scenario == 'Package Lost'}">
+                                    <li><i class="fas fa-truck text-warning me-2"></i>Package was in transit</li>
+                                    <li><i class="fas fa-exclamation-triangle text-warning me-2"></i>Package lost during delivery</li>
+                                    <li><i class="fas fa-undo text-warning me-2"></i>Automatic refund initiated</li>
+                                    <li><i class="fas fa-envelope text-warning me-2"></i>Customer notified</li>
+                                </ul>
+                            </div>
+                            <div class="col-md-6">
+                                <h5>System Response</h5>
+                                <div class="card bg-light">
+                                    <div class="card-body">
+                                        <p class="mb-2"><strong>Email Notification:</strong></p>
+                                        <p class="text-muted small" th:text="${emailSent}">Email sent to customer</p>
+                                        
+                                        <p class="mb-2 mt-3"><strong>System Logs:</strong></p>
+                                        <p class="text-muted small">Check Email Logs page for detailed notification records</p>
+                                        
+                                        <p class="mb-2 mt-3"><strong>Order Status:</strong></p>
+                                        <p class="text-muted small">Updated in real-time with new status</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="mt-4">
+                            <h6>Demo Purpose</h6>
+                            <p class="text-muted">
+                                This simulation demonstrates the system's fault tolerance and error handling capabilities. 
+                                In a real scenario, these events would trigger actual API calls to the Bank service, 
+                                DeliveryCo service, and Email service.
+                            </p>
+                        </div>
+                        
+                        <div class="d-grid gap-2 d-md-flex justify-content-md-center mt-4">
+                            <a href="/order-status" class="btn btn-primary me-md-2">
+                                <i class="fas fa-list me-2"></i>View Order Status
+                            </a>
+                            <a href="/email-logs" class="btn btn-outline-info me-md-2">
+                                <i class="fas fa-envelope me-2"></i>Check Email Logs
+                            </a>
+                            <a href="/orders" class="btn btn-outline-secondary">
+                                <i class="fas fa-list me-2"></i>All Orders
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <footer class="bg-light mt-5 py-4">
+        <div class="container text-center">
+            <p class="text-muted mb-0">Store System - COMP5348 Group Project</p>
+        </div>
+    </footer>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

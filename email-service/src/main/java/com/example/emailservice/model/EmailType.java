@@ -14,7 +14,8 @@ public enum EmailType {
     
     // Failure scenario email types
     PAYMENT_FAILED("Payment Failed", "Payment failed email"),
-    PACKAGE_LOST_REFUND("Package Lost - Refund Issued", "Package lost refund email"),
+    PACKAGE_LOST("Package Lost", "Package lost email"),
+    REFUND_ISSUED("Refund Issued", "Refund issued email"),
     
     // Order cancellation email type
     ORDER_CANCELLED("Order Cancelled", "Order cancelled email");

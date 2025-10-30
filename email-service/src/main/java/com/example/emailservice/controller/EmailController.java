@@ -29,9 +29,4 @@ public class EmailController {
             return ResponseEntity.internalServerError().body(errorResponse);
         }
     }
-
-    @GetMapping("/health")
-    public ResponseEntity<String> health() {
-        return ResponseEntity.ok("EmailService is running with RabbitMQ");
-    }
 }

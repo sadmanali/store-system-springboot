@@ -102,15 +102,27 @@ public class EmailService {
                     orderId, timestamp
                 );
                 
-            case PACKAGE_LOST_REFUND:
+            case PACKAGE_LOST:
                 return String.format(
-                    "💔 Package Lost Refund Notification\n\n" +
+                    "💔 Package Lost Notification\n\n" +
                     "Order Number: #%d\n" +
-                    "Status: Package Lost - Refund Processed\n" +
+                    "Status: Package Lost\n" +
                     "Time: %s\n\n" +
                     "We're sorry, your package was lost during shipping.\n\n" +
-                    "We have processed a full refund for you, which will be credited to your account within 2-3 business days.\n\n" +
-                    "We sincerely apologize for any inconvenience caused. If you have any questions, please contact customer service.",
+                    "We sincerely apologize for any inconvenience caused. We are investigating the issue and will process a refund.\n\n" +
+                    "If you have any questions, please contact customer service.",
+                    orderId, timestamp
+                );
+                
+            case REFUND_ISSUED:
+                return String.format(
+                    "💰 Refund Issued Notification\n\n" +
+                    "Order Number: #%d\n" +
+                    "Status: Refund Processed\n" +
+                    "Time: %s\n\n" +
+                    "Your refund has been successfully processed.\n\n" +
+                    "The refund amount will be credited to your account within 2-3 business days.\n\n" +
+                    "Thank you for your patience and understanding.",
                     orderId, timestamp
                 );
                 

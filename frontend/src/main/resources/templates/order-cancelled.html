@@ -14,7 +14,13 @@
                 <i class="fas fa-store me-2"></i>Store System
             </a>
             <div class="navbar-nav ms-auto">
-                <span class="navbar-text">
+                <a class="nav-link" href="/orders">
+                    <i class="fas fa-list me-1"></i>All Orders
+                </a>
+                <a class="nav-link" href="/email-logs">
+                    <i class="fas fa-envelope me-1"></i>Email Logs
+                </a>
+                <span class="navbar-text ms-3">
                     Welcome, <span th:text="${user.fullName}">User</span>
                 </span>
             </div>
