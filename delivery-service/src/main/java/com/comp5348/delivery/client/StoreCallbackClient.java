@@ -2,6 +2,7 @@ package com.comp5348.delivery.client;
 
 import com.comp5348.delivery.model.Delivery;
 import com.comp5348.delivery.model.DeliveryStatus;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger; import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.*;
@@ -10,7 +11,11 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestTemplate;
 
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.util.Base64;
 import java.util.Map;
 import java.util.UUID;
 
@@ -18,18 +23,23 @@ import java.util.UUID;
 public class StoreCallbackClient {
   private static final Logger log = LoggerFactory.getLogger(StoreCallbackClient.class);
 
-  private final RestTemplate rt;          // construct in the ctor (no field initializer)
-  private final int maxAttempts;          // retry attempts (e.g., 3)
-  private final long backoffMs;           // base backoff ms (e.g., 500)
+  private final RestTemplate rt;
+  private final ObjectMapper om = new ObjectMapper();
+
+  private final int maxAttempts;
+  private final long backoffMs;
+  private final String hmacSecret; // <- field (not inside ctor)
 
   public StoreCallbackClient(
       @Value("${delivery.callback.maxAttempts:3}") int maxAttempts,
       @Value("${delivery.callback.backoffMs:500}") long backoffMs,
       @Value("${delivery.callback.connectTimeoutMs:2000}") int connectTimeoutMs,
-      @Value("${delivery.callback.readTimeoutMs:3000}") int readTimeoutMs
+      @Value("${delivery.callback.readTimeoutMs:3000}") int readTimeoutMs,
+      @Value("${delivery.callback.hmacSecret:}") String hmacSecret
   ) {
     this.maxAttempts = maxAttempts;
     this.backoffMs = backoffMs;
+    this.hmacSecret = hmacSecret;
 
     var f = new SimpleClientHttpRequestFactory();
     f.setConnectTimeout(connectTimeoutMs);
@@ -39,7 +49,7 @@ public class StoreCallbackClient {
 
   /** Sends a status event with retry; returns the (stable) eventId used. */
   public String sendStatus(Delivery d, DeliveryStatus status) {
-    String eventId = UUID.randomUUID().toString();  // reuse on retries
+    String eventId = UUID.randomUUID().toString();  // reuse across retries
 
     Map<String, Object> body = Map.of(
         "eventId", eventId,
@@ -49,11 +59,27 @@ public class StoreCallbackClient {
         "timestamp", Instant.now().toString()
     );
 
-    // REQUIRED headers (at minimum)
+    String json;
+    try {
+      json = om.writeValueAsString(body); // serialize ONCE so signature matches
+    } catch (Exception e) {
+      log.error(">> Callback serialization error [{}]: {}", d.deliveryId, e.toString());
+      return eventId; // give up: cannot serialize
+    }
+
+    String signature = "";
+    try {
+      signature = signHmacSha256Base64(hmacSecret, json);
+    } catch (Exception e) {
+      log.error(">> HMAC error [{}]: {}", d.deliveryId, e.toString());
+      // leave signature empty; Store will likely 401 and we won't retry 4xx
+    }
+
+    // REQUIRED headers
     HttpHeaders headers = new HttpHeaders();
     headers.setContentType(MediaType.APPLICATION_JSON);
     headers.set("X-Correlation-Id", d.deliveryId);
-    // TODO (later): headers.set("X-HMAC-Signature", sign(jsonBody));
+    headers.set("X-HMAC-Signature", signature);
 
     ResponseEntity<String> resp;
 
@@ -62,7 +88,7 @@ public class StoreCallbackClient {
         resp = rt.exchange(
             d.callbackUrl,
             HttpMethod.POST,
-            new HttpEntity<>(body, headers),
+            new HttpEntity<>(json, headers), // send the SAME json you signed
             String.class
         );
 
@@ -79,7 +105,7 @@ public class StoreCallbackClient {
         } else {
           log.error(">> Callback FAILED (non-retryable) [{}] http={} body={}",
               d.deliveryId, resp.getStatusCode(), body);
-          break; // do not retry 4xx
+          break; // don't retry 4xx (e.g., 401 bad HMAC)
         }
 
       } catch (RestClientException ex) {
@@ -104,5 +130,13 @@ public class StoreCallbackClient {
 
   private static void sleep(long ms) {
     try { Thread.sleep(ms); } catch (InterruptedException ignored) { Thread.currentThread().interrupt(); }
+  }
+
+  private static String signHmacSha256Base64(String secret, String message) throws Exception {
+    if (secret == null || secret.isBlank()) return "";
+    Mac mac = Mac.getInstance("HmacSHA256");
+    mac.init(new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+    byte[] raw = mac.doFinal(message.getBytes(StandardCharsets.UTF_8));
+    return Base64.getEncoder().encodeToString(raw);
   }
 }
