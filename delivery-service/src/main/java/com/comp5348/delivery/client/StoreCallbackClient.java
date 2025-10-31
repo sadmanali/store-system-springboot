@@ -75,7 +75,7 @@ public class StoreCallbackClient {
       // leave signature empty; Store will likely 401 and we won't retry 4xx
     }
 
-    // REQUIRED headers
+
     HttpHeaders headers = new HttpHeaders();
     headers.setContentType(MediaType.APPLICATION_JSON);
     headers.set("X-Correlation-Id", d.deliveryId);

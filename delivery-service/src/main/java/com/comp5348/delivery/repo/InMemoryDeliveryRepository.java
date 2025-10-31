@@ -1,12 +1,12 @@
 /**
  * In-memory repository for Delivery objects.
  *
- * - Store each delivery after POST /delivery/requests
- * - Let the simulator find/update deliveries every ~5s
- * - Keep state until a terminal status (DELIVERED or LOST)
+ * Store each delivery after POST /delivery/requests
+ * Let the simulator find/update deliveries every ~5s
+ * Keep state until a terminal status (DELIVERED or LOST)
  *
- * - Thread-safe via ConcurrentHashMap (controller writes + simulator reads/updates)
- * - Data is volatile: it disappears on app restart as this stored in memory 
+ * Thread-safe via ConcurrentHashMap (controller writes + simulator reads/updates)
+ * Data is volatile: it disappears on app restart as this stored in memory 
  */
 package com.comp5348.delivery.repo;
 
