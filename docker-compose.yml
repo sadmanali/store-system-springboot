@@ -47,8 +47,11 @@ services:
     container_name: bank_service
     ports:
       - "8081:8081"
+    depends_on: ["postgres"]
     environment:
-      SERVER_PORT: 8081
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/storedb
+      - SPRING_DATASOURCE_USERNAME=storeuser
+      - SPRING_DATASOURCE_PASSWORD=storepass
 
   # DeliveryCo Service
   delivery:
