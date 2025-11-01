@@ -33,6 +33,26 @@
                 </ul>
                 
                 <div class="mt-4">
+                    <!-- Cancel Order Button - Only show if order can be cancelled -->
+                    <div th:if="${status == 'PENDING' or status == 'PAID'}" class="mb-3">
+                        <form th:action="@{/cancel-order}" method="post" style="display: inline;">
+                            <button type="submit" class="btn btn-warning" 
+                                    onclick="return confirm('Are you sure you want to cancel this order?')">
+                                <i class="fas fa-times me-2"></i>Cancel Order
+                            </button>
+                        </form>
+                    </div>
+                    
+                    <!-- Disabled Cancel Button for shipped/delivered orders -->
+                    <div th:if="${status == 'SHIPPED' or status == 'IN_TRANSIT' or status == 'DELIVERED'}" class="mb-3">
+                        <button type="button" class="btn btn-secondary" disabled>
+                            <i class="fas fa-times me-2"></i>Cancel Order (Not Available)
+                        </button>
+                        <small class="text-muted d-block mt-1">
+                            Order cannot be cancelled after shipping
+                        </small>
+                    </div>
+                    
                     <a href="/order-form" class="btn btn-primary">Place New Order</a>
                     <a href="/orders" class="btn btn-secondary ms-2">View All Orders</a>
                 </div>
