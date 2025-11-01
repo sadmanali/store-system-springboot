@@ -162,6 +162,16 @@ CREATE TABLE bank_transactions (
     created_at       TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+CREATE TABLE IF NOT EXISTS transaction_logs (
+    id SERIAL PRIMARY KEY,
+    service_name VARCHAR(50),
+    transaction_type VARCHAR(50),
+    order_number VARCHAR(100),
+    status_code VARCHAR(50),
+    message TEXT,
+    timestamp TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
 -- ==================== INDEXES ====================
 
 CREATE INDEX idx_orders_user_id ON orders(user_id);

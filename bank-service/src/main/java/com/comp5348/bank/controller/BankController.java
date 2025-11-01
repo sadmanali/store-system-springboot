@@ -22,26 +22,35 @@ public class BankController {
         return "bank-service is alive";
     }
 
-    @PostMapping("/transfer")
-    public ResponseEntity<TransferResponse> transfer(
-            @RequestHeader(value = IDEM, required = false) String idemKey,
-            @RequestParam(name = "failRate", required = false, defaultValue = "0") double failRate,
-            @Valid @RequestBody TransferRequest request) {
+    @PostMapping("/payments")
+    public ResponseEntity<PaymentResponse> payments(
+        @RequestHeader(value = IDEM, required = false) String idemKey,
+        @RequestParam(name = "failRate",  required = false, defaultValue = "0") double failRate,
+        @RequestParam(name = "timeoutMs", required = false, defaultValue = "0") long timeoutMs,
+        @Valid @RequestBody PaymentRequest request) {
 
         return ResponseEntity.ok(
-                bankService.transfer(request, safeIdem(idemKey), clampRate(failRate))
+            bankService.transfer(request, safeIdem(idemKey), clampRate(failRate), clampTimeout(timeoutMs))
         );
     }
 
     @PostMapping("/refund")
     public ResponseEntity<RefundResponse> refund(
-            @RequestHeader(value = IDEM, required = false) String idemKey,
-            @RequestParam(name = "failRate", required = false, defaultValue = "0") double failRate,
-            @Valid @RequestBody RefundRequest request) {
+        @RequestHeader(value = IDEM, required = false) String idemKey,
+        @RequestParam(name = "failRate",  required = false, defaultValue = "0") double failRate,
+        @RequestParam(name = "timeoutMs", required = false, defaultValue = "0") long timeoutMs,
+        @Valid @RequestBody RefundRequest request) {
 
         return ResponseEntity.ok(
-                bankService.refund(request, safeIdem(idemKey), clampRate(failRate))
+            bankService.refund(request, safeIdem(idemKey), clampRate(failRate), clampTimeout(timeoutMs))
         );
+    }
+
+    private long clampTimeout(long t) {
+        if (t < 0) return 0;
+        // safety cap so nobody sleeps your thread for minutes during demos
+        long MAX = 10_000L; // 10 seconds
+        return Math.min(t, MAX);
     }
 
     private String safeIdem(String k) {
