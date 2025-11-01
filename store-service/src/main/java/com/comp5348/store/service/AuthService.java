@@ -36,7 +36,16 @@ public class AuthService {
         
         User user = userOpt.get();
         
-        if (!passwordEncoder.matches(request.getPassword(), user.getPasswordHash())) {
+        // DEBUG LOGS
+        log.info("User found: {}", user.getUsername());
+        log.info("Password from request: {}", request.getPassword());
+        log.info("Password hash from DB: {}", user.getPasswordHash());
+        log.info("BCrypt encoder exists: {}", (passwordEncoder != null));
+        
+        boolean matches = passwordEncoder.matches(request.getPassword(), user.getPasswordHash());
+        log.info("Password matches: {}", matches);
+        
+        if (!matches) {
             log.warn("Login failed: Invalid password for user - {}", request.getUsername());
             return LoginResponse.failure("Invalid username or password");
         }
