@@ -17,9 +17,4 @@ public class StoreApplication {
         System.out.println("💚 Health: http://localhost:8090/actuator/health");
         System.out.println("==============================================\n");
     }
-
-    @Bean
-    public RestTemplate restTemplate() {
-        return new RestTemplate();
-    }
 }

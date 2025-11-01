@@ -3,6 +3,8 @@ package com.comp5348.store.service;
 import com.comp5348.store.entity.Order;
 import com.comp5348.store.entity.Payment;
 import com.comp5348.store.repository.PaymentRepository;
+import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
+import io.github.resilience4j.retry.annotation.Retry;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -13,6 +15,7 @@ import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.HttpServerErrorException;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestTemplate;
+import org.springframework.web.util.UriComponentsBuilder;
 
 import java.time.LocalDateTime;
 import java.util.HashMap;
@@ -21,64 +24,67 @@ import java.util.UUID;
 
 @Service
 public class PaymentService {
-    
+
     private static final Logger log = LoggerFactory.getLogger(PaymentService.class);
-    
+
     private final RestTemplate restTemplate;
     private final PaymentRepository paymentRepository;
-    
+    private final TransactionLogger transactionLogger;
+
     @Value("${bank.service.url}")
     private String bankServiceUrl;
-    
-    // Fixed accounts for demo
+
+    // Simulation knobs
+    @Value("${bank.sim.fail-rate:0.0}")
+    private double simFailRate;
+
+    @Value("${bank.sim.timeout-ms:0}")
+    private long simTimeoutMs;
+
+    // Fixed accounts
     private static final String CUSTOMER_ACCOUNT = "CUST-12345";
     private static final String STORE_ACCOUNT = "STORE-99999";
-    
-    public PaymentService(RestTemplate restTemplate, PaymentRepository paymentRepository) {
+
+    public PaymentService(RestTemplate restTemplate,
+                          PaymentRepository paymentRepository,
+                          TransactionLogger transactionLogger) {
         this.restTemplate = restTemplate;
         this.paymentRepository = paymentRepository;
+        this.transactionLogger = transactionLogger;
     }
-    
+
+
+    @CircuitBreaker(name = "bank", fallbackMethod = "handleBankFailurePayment")
+    @Retry(name = "bank")
     @Transactional
     public Payment processPayment(Order order) {
         log.info("Processing payment for order: {}", order.getOrderNumber());
-        
-        // Generate idempotency key
         String idempotencyKey = "PAY-" + order.getOrderNumber();
-        
-        // Prepare request body for Bank API
+
         Map<String, Object> bankRequest = new HashMap<>();
         bankRequest.put("orderId", order.getId());
         bankRequest.put("customerAccount", CUSTOMER_ACCOUNT);
         bankRequest.put("storeAccount", STORE_ACCOUNT);
         bankRequest.put("amount", order.getTotalAmount());
-        
-        // Prepare headers
+
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
         headers.set("X-Idempotency-Key", idempotencyKey);
-        
+
         HttpEntity<Map<String, Object>> request = new HttpEntity<>(bankRequest, headers);
-        
-        String bankUrl = bankServiceUrl + "/bank/transfer";
-        log.info("Calling Bank API: {}", bankUrl);
-        
+        String bankUrl = UriComponentsBuilder.fromHttpUrl(bankServiceUrl)
+                .path("/bank/payments")
+                .queryParam("failRate", simFailRate)
+                .queryParam("timeoutMs", simTimeoutMs)
+                .build().toUriString();
+
         try {
-            // Call Bank service
-            ResponseEntity<Map> response = restTemplate.exchange(
-                    bankUrl,
-                    HttpMethod.POST,
-                    request,
-                    Map.class
-            );
-            
-            Map<String, Object> responseBody = response.getBody();
-            String status = (String) responseBody.get("status");
-            String transactionId = (String) responseBody.get("transactionId");
-            
-            log.info("Bank response: status={}, transactionId={}", status, transactionId);
-            
-            // Create Payment record
+            ResponseEntity<Map> response = restTemplate.exchange(bankUrl, HttpMethod.POST, request, Map.class);
+            Map<String, Object> body = response.getBody();
+
+            String status = body != null ? (String) body.get("status") : "FAILED";
+            String transactionId = body != null ? (String) body.get("transactionId") : "unknown";
+
             Payment payment = new Payment();
             payment.setOrderId(order.getId());
             payment.setPaymentId("PAY-" + UUID.randomUUID());
@@ -86,71 +92,60 @@ public class PaymentService {
             payment.setAmount(order.getTotalAmount());
             payment.setPaymentDate(LocalDateTime.now());
             payment.setTransactionReference(transactionId);
-            
-            if ("SUCCESS".equals(status)) {
-                payment.setStatusCode("SUCCESS");
-                log.info("Payment successful for order: {}", order.getOrderNumber());
-            } else {
-                payment.setStatusCode("FAILED");
-                log.warn("Payment failed for order: {}", order.getOrderNumber());
-            }
-            
+            payment.setStatusCode(status.equalsIgnoreCase("SUCCESS") ? "SUCCESS" : "FAILED");
+
+            transactionLogger.log("store-service", "PAYMENT", order.getOrderNumber(), status,
+                    "Payment processed at " + LocalDateTime.now());
+
             return paymentRepository.save(payment);
-            
+
         } catch (HttpClientErrorException | HttpServerErrorException e) {
-            log.error("Bank service error: {} - {}", e.getStatusCode(), e.getResponseBodyAsString());
+            transactionLogger.log("store-service", "PAYMENT", order.getOrderNumber(),
+                    "FAILED", "Bank service error: " + e.getMessage());
             return createFailedPayment(order, idempotencyKey, "Bank service error: " + e.getMessage());
-            
         } catch (ResourceAccessException e) {
-            log.error("Bank service timeout or unreachable: {}", e.getMessage());
-            return createFailedPayment(order, idempotencyKey, "Bank service timeout");
-            
+            transactionLogger.log("store-service", "PAYMENT", order.getOrderNumber(),
+                    "FAILED", "Bank timeout: " + e.getMessage());
+            return createFailedPayment(order, idempotencyKey, "Bank timeout");
         } catch (Exception e) {
-            log.error("Unexpected error calling Bank service: {}", e.getMessage());
+            transactionLogger.log("store-service", "PAYMENT", order.getOrderNumber(),
+                    "FAILED", "Unexpected error: " + e.getMessage());
             return createFailedPayment(order, idempotencyKey, "Unexpected error: " + e.getMessage());
         }
     }
 
+
+    @CircuitBreaker(name = "bank", fallbackMethod = "handleBankFailureRefund")
+    @Retry(name = "bank")
     @Transactional
     public Payment processRefund(Order order) {
         log.info("Processing refund for order: {}", order.getOrderNumber());
-        
-        // Generate idempotency key
         String idempotencyKey = "REFUND-" + order.getOrderNumber();
-        
-        // Prepare request body for Bank API
+
         Map<String, Object> bankRequest = new HashMap<>();
         bankRequest.put("orderId", order.getId());
         bankRequest.put("customerAccount", CUSTOMER_ACCOUNT);
         bankRequest.put("storeAccount", STORE_ACCOUNT);
         bankRequest.put("amount", order.getTotalAmount());
-        
-        // Prepare headers
+
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
         headers.set("X-Idempotency-Key", idempotencyKey);
-        
+
         HttpEntity<Map<String, Object>> request = new HttpEntity<>(bankRequest, headers);
-        
-        String bankUrl = bankServiceUrl + "/bank/refund";
-        log.info("Calling Bank Refund API: {}", bankUrl);
-        
+        String bankUrl = UriComponentsBuilder.fromHttpUrl(bankServiceUrl)
+                .path("/bank/refund")
+                .queryParam("failRate", simFailRate)
+                .queryParam("timeoutMs", simTimeoutMs)
+                .build().toUriString();
+
         try {
-            // Call Bank service
-            ResponseEntity<Map> response = restTemplate.exchange(
-                    bankUrl,
-                    HttpMethod.POST,
-                    request,
-                    Map.class
-            );
-            
-            Map<String, Object> responseBody = response.getBody();
-            String status = (String) responseBody.get("status");
-            String refundId = (String) responseBody.get("refundId");
-            
-            log.info("Bank refund response: status={}, refundId={}", status, refundId);
-            
-            // Create Payment record for refund
+            ResponseEntity<Map> response = restTemplate.exchange(bankUrl, HttpMethod.POST, request, Map.class);
+            Map<String, Object> body = response.getBody();
+
+            String status = body != null ? (String) body.get("status") : "FAILED";
+            String refundId = body != null ? (String) body.get("refundId") : "unknown";
+
             Payment payment = new Payment();
             payment.setOrderId(order.getId());
             payment.setPaymentId("REFUND-" + UUID.randomUUID());
@@ -158,47 +153,60 @@ public class PaymentService {
             payment.setAmount(order.getTotalAmount());
             payment.setPaymentDate(LocalDateTime.now());
             payment.setTransactionReference(refundId);
-            
-            if ("REFUNDED".equals(status)) {
-                payment.setStatusCode("REFUNDED");
-                log.info("Refund successful for order: {}", order.getOrderNumber());
-            } else {
-                payment.setStatusCode("FAILED");
-                log.warn("Refund failed for order: {}", order.getOrderNumber());
-            }
-            
+            payment.setStatusCode(status.equalsIgnoreCase("REFUNDED") ? "REFUNDED" : "FAILED");
+
+            transactionLogger.log("store-service", "REFUND", order.getOrderNumber(), status,
+                    "Refund processed at " + LocalDateTime.now());
+
             return paymentRepository.save(payment);
-            
+
         } catch (HttpClientErrorException | HttpServerErrorException e) {
-            log.error("Bank refund service error: {} - {}", e.getStatusCode(), e.getResponseBodyAsString());
-            return createFailedRefund(order, idempotencyKey, "Bank service error: " + e.getMessage());
-            
+            transactionLogger.log("store-service", "REFUND", order.getOrderNumber(),
+                    "FAILED", "Bank refund error: " + e.getMessage());
+            return createFailedRefund(order, idempotencyKey, "Bank refund error: " + e.getMessage());
         } catch (ResourceAccessException e) {
-            log.error("Bank refund service timeout or unreachable: {}", e.getMessage());
-            return createFailedRefund(order, idempotencyKey, "Bank service timeout");
-            
+            transactionLogger.log("store-service", "REFUND", order.getOrderNumber(),
+                    "FAILED", "Bank timeout: " + e.getMessage());
+            return createFailedRefund(order, idempotencyKey, "Bank timeout");
         } catch (Exception e) {
-            log.error("Unexpected error calling Bank refund service: {}", e.getMessage());
-            return createFailedRefund(order, idempotencyKey, "Unexpected error: " + e.getMessage());
+            transactionLogger.log("store-service", "REFUND", order.getOrderNumber(),
+                    "FAILED", "Unexpected refund error: " + e.getMessage());
+            return createFailedRefund(order, idempotencyKey, "Unexpected refund error: " + e.getMessage());
         }
     }
 
-private Payment createFailedRefund(Order order, String idempotencyKey, String errorMessage) {
-    Payment payment = new Payment();
-    payment.setOrderId(order.getId());
-    payment.setPaymentId("REFUND-" + UUID.randomUUID());
-    payment.setIdempotencyKey(idempotencyKey);
-    payment.setAmount(order.getTotalAmount());
-    payment.setPaymentDate(LocalDateTime.now());
-    payment.setStatusCode("FAILED");
-    payment.setTransactionReference(errorMessage);
-    return paymentRepository.save(payment);
-}
-    
+
+    private Payment handleBankFailurePayment(Order order, Throwable ex) {
+        transactionLogger.log("store-service", "PAYMENT", order.getOrderNumber(),
+                "FAILED", "Fallback triggered: " + ex.getMessage());
+        return createFailedPayment(order, "PAY-" + order.getOrderNumber(),
+                "Resilience4j fallback: " + ex.getMessage());
+    }
+
+    private Payment handleBankFailureRefund(Order order, Throwable ex) {
+        transactionLogger.log("store-service", "REFUND", order.getOrderNumber(),
+                "FAILED", "Fallback triggered: " + ex.getMessage());
+        return createFailedRefund(order, "REFUND-" + order.getOrderNumber(),
+                "Resilience4j fallback: " + ex.getMessage());
+    }
+
+
     private Payment createFailedPayment(Order order, String idempotencyKey, String errorMessage) {
         Payment payment = new Payment();
         payment.setOrderId(order.getId());
         payment.setPaymentId("PAY-" + UUID.randomUUID());
+        payment.setIdempotencyKey(idempotencyKey);
+        payment.setAmount(order.getTotalAmount());
+        payment.setPaymentDate(LocalDateTime.now());
+        payment.setStatusCode("FAILED");
+        payment.setTransactionReference(errorMessage);
+        return paymentRepository.save(payment);
+    }
+
+    private Payment createFailedRefund(Order order, String idempotencyKey, String errorMessage) {
+        Payment payment = new Payment();
+        payment.setOrderId(order.getId());
+        payment.setPaymentId("REFUND-" + UUID.randomUUID());
         payment.setIdempotencyKey(idempotencyKey);
         payment.setAmount(order.getTotalAmount());
         payment.setPaymentDate(LocalDateTime.now());
