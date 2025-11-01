@@ -2,6 +2,7 @@ package com.comp5348.store.service;
 
 import com.comp5348.store.dto.CreateOrderRequest;
 import com.comp5348.store.dto.OrderResponse;
+import com.comp5348.store.entity.Delivery;
 import com.comp5348.store.entity.Order;
 import com.comp5348.store.entity.OrderItem;
 import com.comp5348.store.entity.Payment;
@@ -12,11 +13,11 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import java.util.HashMap;
-import java.util.List;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -30,15 +31,17 @@ public class OrderService {
     private final ProductService productService;
     private final StockService stockService;
     private final PaymentService paymentService;
+    private final DeliveryService deliveryService;
     
     public OrderService(OrderRepository orderRepository, OrderItemRepository orderItemRepository, 
                        ProductService productService, StockService stockService,
-                       PaymentService paymentService) {
+                       PaymentService paymentService, DeliveryService deliveryService) {
         this.orderRepository = orderRepository;
         this.orderItemRepository = orderItemRepository;
         this.productService = productService;
         this.stockService = stockService;
         this.paymentService = paymentService;
+        this.deliveryService = deliveryService;
     }
     
     @Transactional
@@ -109,15 +112,14 @@ public class OrderService {
                     order.getId(), entry.getKey(), entry.getValue());
         }
         
-        // Reserve stock (but don't finalize yet - wait for payment)
+        // Reserve stock (but don't finalize yet - wait for payment AND delivery request)
         stockService.reserveStock(stockAllocation);
         
         // Process payment with Bank service
         Payment payment = paymentService.processPayment(order);
         
         if ("SUCCESS".equals(payment.getStatusCode())) {
-            // Payment succeeded - finalize stock and update order status
-            stockService.finalizeStock(request.getProductId(), stockAllocation);
+            // Payment succeeded - update order status to PAID
             order.setStatusCode("PAID");
             order.setUpdatedAt(LocalDateTime.now());
             orderRepository.save(order);
@@ -125,15 +127,56 @@ public class OrderService {
             log.info("Order paid successfully: orderId={}, paymentId={}", 
                     order.getId(), payment.getPaymentId());
             
-            return new OrderResponse(
-                    order.getId(),
-                    order.getOrderNumber(),
-                    order.getUserId(),
-                    order.getStatusCode(),
-                    order.getTotalAmount(),
-                    order.getOrderDate(),
-                    "Order created and payment successful"
-            );
+            // Request delivery from DeliveryCo
+            try {
+                Delivery delivery = deliveryService.requestDelivery(order);
+                log.info("Delivery requested successfully: orderId={}, deliveryId={}", 
+                        order.getId(), delivery.getDeliveryId());
+                
+                // NOW finalize stock (after payment + delivery request both succeed)
+                stockService.finalizeStock(request.getProductId(), stockAllocation);
+                
+                // Update order status to PICKUP_REQUESTED
+                order.setStatusCode("PICKUP_REQUESTED");
+                order.setUpdatedAt(LocalDateTime.now());
+                orderRepository.save(order);
+                
+                return new OrderResponse(
+                        order.getId(),
+                        order.getOrderNumber(),
+                        order.getUserId(),
+                        order.getStatusCode(),
+                        order.getTotalAmount(),
+                        order.getOrderDate(),
+                        "Order created, payment successful, delivery requested"
+                );
+                
+            } catch (RuntimeException e) {
+                // Delivery request failed - refund payment and cancel order
+                log.error("Delivery request failed for order: orderId={}, error={}", order.getId(), e.getMessage());
+                
+                // Trigger refund
+                Payment refundPayment = paymentService.processRefund(order);
+                
+                if ("REFUNDED".equals(refundPayment.getStatusCode())) {
+                    // Refund succeeded - release stock and cancel order
+                    stockService.releaseStock(request.getProductId(), stockAllocation);
+                    order.setStatusCode("CANCELLED");
+                    order.setUpdatedAt(LocalDateTime.now());
+                    orderRepository.save(order);
+                    
+                    log.info("Order cancelled after delivery failure, payment refunded: orderId={}", order.getId());
+                } else {
+                    // Refund failed - manual intervention needed
+                    order.setStatusCode("REFUND_PENDING");
+                    order.setUpdatedAt(LocalDateTime.now());
+                    orderRepository.save(order);
+                    
+                    log.error("Refund failed after delivery failure: orderId={}", order.getId());
+                }
+                
+                throw new RuntimeException("Delivery request failed: " + e.getMessage());
+            }
             
         } else {
             // Payment failed - release stock and cancel order
@@ -198,7 +241,8 @@ public class OrderService {
         }
         
         // Only restore stock if it was finalized (payment succeeded)
-        if ("PAID".equals(order.getStatusCode()) || "SHIPPED".equals(order.getStatusCode())) {
+        if ("PAID".equals(order.getStatusCode()) || "PICKUP_REQUESTED".equals(order.getStatusCode()) 
+                || "SHIPPED".equals(order.getStatusCode())) {
             // Process refund with Bank service
             Payment refundPayment = paymentService.processRefund(order);
             
