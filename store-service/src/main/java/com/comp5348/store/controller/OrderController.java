@@ -77,8 +77,8 @@ public class OrderController {
         log.info("POST /orders/{}/cancel - Cancelling order", id);
         
         try {
-            // TODO: Implement cancel logic (Day 5 task)
-            return ResponseEntity.ok("Order cancellation not yet implemented");
+            orderService.cancelOrder(id);
+            return ResponseEntity.ok("Order cancelled successfully");
         } catch (RuntimeException e) {
             log.error("Error cancelling order: {}", e.getMessage());
             return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(e.getMessage());
