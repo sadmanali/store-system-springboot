@@ -2,6 +2,7 @@
 -- COMP5348 Group Project
 
 -- Drop tables if they exist 
+DROP TABLE IF EXISTS bank_transactions CASCADE;
 DROP TABLE IF EXISTS delivery_event CASCADE;
 DROP TABLE IF EXISTS delivery CASCADE;
 DROP TABLE IF EXISTS payment CASCADE;
@@ -148,6 +149,19 @@ CREATE TABLE delivery_event (
     meta TEXT
 );
 
+CREATE TABLE bank_transactions (
+    id               BIGSERIAL PRIMARY KEY,
+    order_id         BIGINT NOT NULL,
+    customer_account VARCHAR(50) NOT NULL,
+    store_account    VARCHAR(50) NOT NULL,
+    amount           NUMERIC(12,2) NOT NULL,
+    type             VARCHAR(20) NOT NULL,     -- TRANSFER | REFUND
+    status           VARCHAR(20) NOT NULL,     -- SUCCESS | FAILED | REFUNDED
+    idempotency_key  VARCHAR(120) UNIQUE,
+    external_ref     VARCHAR(120),
+    created_at       TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 -- ==================== INDEXES ====================
 
 CREATE INDEX idx_orders_user_id ON orders(user_id);
@@ -155,6 +169,7 @@ CREATE INDEX idx_orders_status_code ON orders(status_code);
 CREATE INDEX idx_order_item_order_id ON order_item(order_id);
 CREATE INDEX idx_delivery_event_order_id ON delivery_event(order_id);
 CREATE INDEX idx_delivery_event_occurred_at ON delivery_event(occurred_at);
+CREATE INDEX IF NOT EXISTS idx_bank_txn_order ON bank_transactions(order_id);
 
 -- ==================== SAMPLE DATA ====================
 

@@ -116,4 +116,23 @@ public class StockService {
     public void releaseStock(Long productId, Map<Long, Integer> allocation) {
         log.info("Releasing stock reservation for product: {}", productId);
     }
+
+    @Transactional
+    public void restoreStock(Long productId, Map<Long, Integer> allocation) {
+        log.info("Restoring stock for product: {}", productId);
+        
+        for (Map.Entry<Long, Integer> entry : allocation.entrySet()) {
+            Long warehouseId = entry.getKey();
+            Integer quantity = entry.getValue();
+            
+            Stock stock = stockRepository.findByWarehouseIdAndProductId(warehouseId, productId)
+                    .orElseThrow(() -> new RuntimeException("Stock not found"));
+            
+            stock.setQuantity(stock.getQuantity() + quantity);
+            stockRepository.save(stock);
+            
+            log.info("Stock restored: warehouseId={}, added={}, new quantity={}", 
+                    warehouseId, quantity, stock.getQuantity());
+        }
+    }
 }

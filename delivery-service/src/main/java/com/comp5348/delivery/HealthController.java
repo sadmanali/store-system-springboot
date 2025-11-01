@@ -1,0 +1,14 @@
+//  for quick sanity check
+
+package com.comp5348.delivery;
+
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+public class HealthController {
+  @GetMapping("/ping")
+  public String ping() {
+    return "delivery-service ok";
+  }
+}

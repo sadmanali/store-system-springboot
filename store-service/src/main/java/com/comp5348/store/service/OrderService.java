@@ -2,8 +2,10 @@ package com.comp5348.store.service;
 
 import com.comp5348.store.dto.CreateOrderRequest;
 import com.comp5348.store.dto.OrderResponse;
+import com.comp5348.store.entity.Delivery;
 import com.comp5348.store.entity.Order;
 import com.comp5348.store.entity.OrderItem;
+import com.comp5348.store.entity.Payment;
 import com.comp5348.store.entity.Product;
 import com.comp5348.store.repository.OrderItemRepository;
 import com.comp5348.store.repository.OrderRepository;
@@ -14,6 +16,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -26,13 +30,18 @@ public class OrderService {
     private final OrderItemRepository orderItemRepository;
     private final ProductService productService;
     private final StockService stockService;
+    private final PaymentService paymentService;
+    private final DeliveryService deliveryService;
     
     public OrderService(OrderRepository orderRepository, OrderItemRepository orderItemRepository, 
-                       ProductService productService, StockService stockService) {
+                       ProductService productService, StockService stockService,
+                       PaymentService paymentService, DeliveryService deliveryService) {
         this.orderRepository = orderRepository;
         this.orderItemRepository = orderItemRepository;
         this.productService = productService;
         this.stockService = stockService;
+        this.paymentService = paymentService;
+        this.deliveryService = deliveryService;
     }
     
     @Transactional
@@ -103,17 +112,83 @@ public class OrderService {
                     order.getId(), entry.getKey(), entry.getValue());
         }
         
+        // Reserve stock (but don't finalize yet - wait for payment AND delivery request)
         stockService.reserveStock(stockAllocation);
         
-        return new OrderResponse(
-                order.getId(),
-                order.getOrderNumber(),
-                order.getUserId(),
-                order.getStatusCode(),
-                order.getTotalAmount(),
-                order.getOrderDate(),
-                "Order created successfully"
-        );
+        // Process payment with Bank service
+        Payment payment = paymentService.processPayment(order);
+        
+        if ("SUCCESS".equals(payment.getStatusCode())) {
+            // Payment succeeded - update order status to PAID
+            order.setStatusCode("PAID");
+            order.setUpdatedAt(LocalDateTime.now());
+            orderRepository.save(order);
+            
+            log.info("Order paid successfully: orderId={}, paymentId={}", 
+                    order.getId(), payment.getPaymentId());
+            
+            // Request delivery from DeliveryCo
+            try {
+                Delivery delivery = deliveryService.requestDelivery(order);
+                log.info("Delivery requested successfully: orderId={}, deliveryId={}", 
+                        order.getId(), delivery.getDeliveryId());
+                
+                // NOW finalize stock (after payment + delivery request both succeed)
+                stockService.finalizeStock(request.getProductId(), stockAllocation);
+                
+                // Update order status to PICKUP_REQUESTED
+                order.setStatusCode("PICKUP_REQUESTED");
+                order.setUpdatedAt(LocalDateTime.now());
+                orderRepository.save(order);
+                
+                return new OrderResponse(
+                        order.getId(),
+                        order.getOrderNumber(),
+                        order.getUserId(),
+                        order.getStatusCode(),
+                        order.getTotalAmount(),
+                        order.getOrderDate(),
+                        "Order created, payment successful, delivery requested"
+                );
+                
+            } catch (RuntimeException e) {
+                // Delivery request failed - refund payment and cancel order
+                log.error("Delivery request failed for order: orderId={}, error={}", order.getId(), e.getMessage());
+                
+                // Trigger refund
+                Payment refundPayment = paymentService.processRefund(order);
+                
+                if ("REFUNDED".equals(refundPayment.getStatusCode())) {
+                    // Refund succeeded - release stock and cancel order
+                    stockService.releaseStock(request.getProductId(), stockAllocation);
+                    order.setStatusCode("CANCELLED");
+                    order.setUpdatedAt(LocalDateTime.now());
+                    orderRepository.save(order);
+                    
+                    log.info("Order cancelled after delivery failure, payment refunded: orderId={}", order.getId());
+                } else {
+                    // Refund failed - manual intervention needed
+                    order.setStatusCode("REFUND_PENDING");
+                    order.setUpdatedAt(LocalDateTime.now());
+                    orderRepository.save(order);
+                    
+                    log.error("Refund failed after delivery failure: orderId={}", order.getId());
+                }
+                
+                throw new RuntimeException("Delivery request failed: " + e.getMessage());
+            }
+            
+        } else {
+            // Payment failed - release stock and cancel order
+            stockService.releaseStock(request.getProductId(), stockAllocation);
+            order.setStatusCode("CANCELLED");
+            order.setUpdatedAt(LocalDateTime.now());
+            orderRepository.save(order);
+            
+            log.error("Payment failed for order: orderId={}", order.getId());
+            
+            throw new RuntimeException("Payment failed: " + payment.getTransactionReference());
+        }
     }
     
     public Optional<Order> getOrderById(Long orderId) {
@@ -134,6 +209,60 @@ public class OrderService {
         orderRepository.save(order);
         
         log.info("Order status updated: orderId={}, newStatus={}", orderId, newStatus);
+    }
+
+    @Transactional
+    public void cancelOrder(Long orderId) {
+        log.info("Cancelling order: orderId={}", orderId);
+        
+        // Get order
+        Order order = orderRepository.findById(orderId)
+                .orElseThrow(() -> new RuntimeException("Order not found"));
+        
+        // Check if order can be cancelled
+        if ("CANCELLED".equals(order.getStatusCode()) || "REFUNDED".equals(order.getStatusCode())) {
+            throw new RuntimeException("Order already cancelled or refunded");
+        }
+        
+        if ("DELIVERED".equals(order.getStatusCode())) {
+            throw new RuntimeException("Cannot cancel delivered order");
+        }
+        
+        // Get order items to restore stock
+        List<OrderItem> orderItems = orderItemRepository.findByOrderId(orderId);
+        
+        // Build stock allocation map for restoration
+        Map<Long, Integer> stockAllocation = new HashMap<>();
+        Long productId = null;
+        
+        for (OrderItem item : orderItems) {
+            stockAllocation.put(item.getWarehouseId(), item.getQuantity());
+            productId = item.getProductId(); // All items should be same product in current design
+        }
+        
+        // Only restore stock if it was finalized (payment succeeded)
+        if ("PAID".equals(order.getStatusCode()) || "PICKUP_REQUESTED".equals(order.getStatusCode()) 
+                || "SHIPPED".equals(order.getStatusCode())) {
+            // Process refund with Bank service
+            Payment refundPayment = paymentService.processRefund(order);
+            
+            if ("REFUNDED".equals(refundPayment.getStatusCode())) {
+                // Refund succeeded - restore stock
+                stockService.restoreStock(productId, stockAllocation);
+                order.setStatusCode("REFUNDED");
+                log.info("Order refunded and stock restored: orderId={}", orderId);
+            } else {
+                // Refund failed
+                throw new RuntimeException("Refund failed: " + refundPayment.getTransactionReference());
+            }
+        } else {
+            // Order was never paid (still PENDING) - just cancel
+            order.setStatusCode("CANCELLED");
+            log.info("Order cancelled (no payment to refund): orderId={}", orderId);
+        }
+        
+        order.setUpdatedAt(LocalDateTime.now());
+        orderRepository.save(order);
     }
     
     private String generateOrderNumber() {
