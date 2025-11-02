@@ -19,10 +19,7 @@ public class StoreApplication {
         System.out.println("==============================================\n");
     }
 
-    @Bean
-    public RestTemplate restTemplate() {
-        return new RestTemplate();
-    }
+    
     
     @Bean
     public ObjectMapper objectMapper() {

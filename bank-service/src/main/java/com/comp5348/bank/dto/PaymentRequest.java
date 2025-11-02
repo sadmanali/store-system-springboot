@@ -4,7 +4,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import java.math.BigDecimal;
 
-public record TransferRequest(
+public record PaymentRequest(
     @NotNull Long orderId,
     @NotBlank String customerAccount,
     @NotBlank String storeAccount,
