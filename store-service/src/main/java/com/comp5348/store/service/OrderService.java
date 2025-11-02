@@ -7,6 +7,7 @@ import com.comp5348.store.entity.Order;
 import com.comp5348.store.entity.OrderItem;
 import com.comp5348.store.entity.Payment;
 import com.comp5348.store.entity.Product;
+import com.comp5348.store.entity.User;
 import com.comp5348.store.repository.OrderItemRepository;
 import com.comp5348.store.repository.OrderRepository;
 import org.slf4j.Logger;
@@ -32,16 +33,21 @@ public class OrderService {
     private final StockService stockService;
     private final PaymentService paymentService;
     private final DeliveryService deliveryService;
+    private final EmailService emailService;
+    private final UserService userService;
     
     public OrderService(OrderRepository orderRepository, OrderItemRepository orderItemRepository, 
                        ProductService productService, StockService stockService,
-                       PaymentService paymentService, DeliveryService deliveryService) {
+                       PaymentService paymentService, DeliveryService deliveryService,
+                       EmailService emailService, UserService userService) {
         this.orderRepository = orderRepository;
         this.orderItemRepository = orderItemRepository;
         this.productService = productService;
         this.stockService = stockService;
         this.paymentService = paymentService;
         this.deliveryService = deliveryService;
+        this.emailService = emailService;
+        this.userService = userService;
     }
     
     @Transactional
@@ -141,6 +147,16 @@ public class OrderService {
                 order.setUpdatedAt(LocalDateTime.now());
                 orderRepository.save(order);
                 
+                // Send order confirmation email
+                try {
+                    User user = userService.getUserById(order.getUserId()).orElse(null);
+                    if (user != null && user.getEmail() != null) {
+                        emailService.sendOrderConfirmationEmail(order, user);
+                    }
+                } catch (Exception e) {
+                    log.warn("Failed to send order confirmation email for order {}: {}", order.getId(), e.getMessage());
+                }
+                
                 return new OrderResponse(
                         order.getId(),
                         order.getOrderNumber(),
@@ -204,11 +220,22 @@ public class OrderService {
         Order order = orderRepository.findById(orderId)
                 .orElseThrow(() -> new RuntimeException("Order not found"));
         
+        String oldStatus = order.getStatusCode();
         order.setStatusCode(newStatus);
         order.setUpdatedAt(LocalDateTime.now());
         orderRepository.save(order);
         
-        log.info("Order status updated: orderId={}, newStatus={}", orderId, newStatus);
+        log.info("Order status updated: orderId={}, oldStatus={}, newStatus={}", orderId, oldStatus, newStatus);
+        
+        // Send order status update email
+        try {
+            User user = userService.getUserById(order.getUserId()).orElse(null);
+            if (user != null && user.getEmail() != null) {
+                emailService.sendOrderStatusUpdateEmail(order, user, newStatus);
+            }
+        } catch (Exception e) {
+            log.warn("Failed to send order status update email for order {}: {}", orderId, e.getMessage());
+        }
     }
 
     @Transactional

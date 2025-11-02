@@ -176,7 +176,7 @@ CREATE INDEX IF NOT EXISTS idx_bank_txn_order ON bank_transactions(order_id);
 -- Insert test user (password: COMP5348, hashed with BCrypt)
 -- BCrypt hash for "COMP5348"
 INSERT INTO users (username, password_hash, email, full_name) VALUES
-    ('customer', '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy', 'customer@example.com', 'Test Customer');
+    ('customer', '$2a$10$hibMvQjvyhaElVejbhzr9uklBCR512MQL3sIysFtgMqv/4BF326nC', 'customer@example.com', 'Test Customer');
 
 -- Insert sample products
 INSERT INTO product (sku, name, description, price, category) VALUES

@@ -4,6 +4,7 @@ import com.comp5348.store.entity.Delivery;
 import com.comp5348.store.entity.DeliveryEvent;
 import com.comp5348.store.entity.Order;
 import com.comp5348.store.entity.Payment;
+import com.comp5348.store.entity.User;
 import com.comp5348.store.repository.DeliveryEventRepository;
 import com.comp5348.store.repository.DeliveryRepository;
 import com.comp5348.store.repository.OrderRepository;
@@ -33,6 +34,8 @@ public class DeliveryCallbackService {
     private final PaymentService paymentService;
     private final StockService stockService;
     private final ObjectMapper objectMapper;
+    private final EmailService emailService;
+    private final UserService userService;
     
     @Value("${delivery.callback.hmacSecret:dev-shared-secret-change-me}")
     private String hmacSecret;
@@ -42,13 +45,17 @@ public class DeliveryCallbackService {
                                   OrderRepository orderRepository,
                                   PaymentService paymentService,
                                   StockService stockService,
-                                  ObjectMapper objectMapper) {
+                                  ObjectMapper objectMapper,
+                                  EmailService emailService,
+                                  UserService userService) {
         this.deliveryRepository = deliveryRepository;
         this.deliveryEventRepository = deliveryEventRepository;
         this.orderRepository = orderRepository;
         this.paymentService = paymentService;
         this.stockService = stockService;
         this.objectMapper = objectMapper;
+        this.emailService = emailService;
+        this.userService = userService;
     }
     
     @Transactional
@@ -150,8 +157,15 @@ public class DeliveryCallbackService {
             log.info("Order status updated: orderId={}, newStatus={}", orderId, newOrderStatus);
         }
         
-        // 9. TODO: Send email notification to customer (when EmailService is ready)
-        // emailService.sendDeliveryStatusEmail(order, status);
+        // 9. Send email notification to customer
+        try {
+            User user = userService.getUserById(order.getUserId()).orElse(null);
+            if (user != null && user.getEmail() != null) {
+                emailService.sendDeliveryStatusEmail(order, user, status);
+            }
+        } catch (Exception e) {
+            log.warn("Failed to send delivery status email for order {}: {}", order.getId(), e.getMessage());
+        }
         
         log.info("Callback processed successfully: eventId={}, orderId={}, status={}", eventId, orderId, status);
     }
@@ -169,8 +183,15 @@ public class DeliveryCallbackService {
                 order.setUpdatedAt(LocalDateTime.now());
                 orderRepository.save(order);
                 
-                // TODO: Send email to customer about lost package and refund
-                // emailService.sendLostPackageEmail(order, refundPayment);
+                // Send email to customer about lost package and refund
+                try {
+                    User user = userService.getUserById(order.getUserId()).orElse(null);
+                    if (user != null && user.getEmail() != null) {
+                        emailService.sendLostPackageEmail(order, user);
+                    }
+                } catch (Exception e) {
+                    log.warn("Failed to send lost package email for order {}: {}", order.getId(), e.getMessage());
+                }
             } else {
                 log.error("Refund failed for lost package: orderId={}", order.getId());
                 order.setStatusCode("REFUND_PENDING");

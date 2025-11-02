@@ -1,16 +1,16 @@
-package com.example.frontend.dto;
+package com.comp5348.store.dto;
 
 public class EmailRequest {
     private String to;
     private String subject;
     private String body;
     private String type;
-    private Integer orderId;
+    private Long orderId;
 
     // Constructors
     public EmailRequest() {}
 
-    public EmailRequest(String to, String subject, String body, String type, Integer orderId) {
+    public EmailRequest(String to, String subject, String body, String type, Long orderId) {
         this.to = to;
         this.subject = subject;
         this.body = body;
@@ -51,11 +51,11 @@ public class EmailRequest {
         this.type = type;
     }
 
-    public Integer getOrderId() {
+    public Long getOrderId() {
         return orderId;
     }
 
-    public void setOrderId(Integer orderId) {
+    public void setOrderId(Long orderId) {
         this.orderId = orderId;
     }
 }

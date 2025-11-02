@@ -11,31 +11,37 @@
         <div class="container">
             <a class="navbar-brand" href="/">Store System</a>
             <div class="navbar-nav ms-auto">
-                <a class="nav-link" href="/orders">All Orders</a>
-                <a class="nav-link" href="/email-logs">Email Logs</a>
+                <a class="nav-link" href="/order-form">
+                    <i class="fas fa-plus me-1"></i>New Order
+                </a>
             </div>
         </div>
     </nav>
 
     <div class="container mt-4">
         <h2>Order Status</h2>
-        <div class="card mt-3">
+        
+        <div th:if="${error}" class="alert alert-danger" role="alert">
+            <i class="fas fa-exclamation-triangle me-2"></i>
+            <span th:text="${error}">Error message</span>
+        </div>
+        
+        <div th:if="${orderId}" class="card mt-3">
             <div class="card-body">
                 <h5>Order Information</h5>
                 <p><strong>Order ID:</strong> <span th:text="${orderId}">ORD-001</span></p>
+                <p><strong>Order Number:</strong> <span th:text="${orderNumber}">ORD-001</span></p>
                 <p><strong>Status:</strong> 
-                    <span class="badge bg-warning" th:text="${status}">IN_TRANSIT</span>
+                    <span class="badge bg-warning" th:text="${status}">PENDING</span>
                 </p>
-                
-                <h5 class="mt-4">Delivery Timeline</h5>
-                <ul>
-                    <li th:each="item : ${timeline}" th:text="${item}">Timeline item</li>
-                </ul>
+                <p><strong>Total Amount:</strong> $<span th:text="${totalAmount}">0.00</span></p>
+                <p><strong>Order Date:</strong> <span th:text="${orderDate}">2024-01-01</span></p>
                 
                 <div class="mt-4">
                     <!-- Cancel Order Button - Only show if order can be cancelled -->
                     <div th:if="${status == 'PENDING' or status == 'PAID'}" class="mb-3">
                         <form th:action="@{/cancel-order}" method="post" style="display: inline;">
+                            <input type="hidden" name="orderId" th:value="${orderId}">
                             <button type="submit" class="btn btn-warning" 
                                     onclick="return confirm('Are you sure you want to cancel this order?')">
                                 <i class="fas fa-times me-2"></i>Cancel Order
@@ -44,18 +50,25 @@
                     </div>
                     
                     <!-- Disabled Cancel Button for shipped/delivered orders -->
-                    <div th:if="${status == 'SHIPPED' or status == 'IN_TRANSIT' or status == 'DELIVERED'}" class="mb-3">
+                    <div th:if="${status == 'SHIPPED' or status == 'IN_TRANSIT' or status == 'DELIVERED' or status == 'CANCELLED'}" class="mb-3">
                         <button type="button" class="btn btn-secondary" disabled>
                             <i class="fas fa-times me-2"></i>Cancel Order (Not Available)
                         </button>
                         <small class="text-muted d-block mt-1">
-                            Order cannot be cancelled after shipping
+                            Order cannot be cancelled after shipping or if already cancelled
                         </small>
                     </div>
                     
                     <a href="/order-form" class="btn btn-primary">Place New Order</a>
-                    <a href="/orders" class="btn btn-secondary ms-2">View All Orders</a>
                 </div>
+            </div>
+        </div>
+        
+        <div th:unless="${orderId or error}" class="card mt-3">
+            <div class="card-body text-center">
+                <h5>No Order Selected</h5>
+                <p class="text-muted">Please place an order first to view its status.</p>
+                <a href="/order-form" class="btn btn-primary">Place New Order</a>
             </div>
         </div>
     </div>

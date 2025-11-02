@@ -14,11 +14,8 @@
                 <i class="fas fa-store me-2"></i>Store System
             </a>
             <div class="navbar-nav ms-auto">
-                <a class="nav-link" href="/orders">
-                    <i class="fas fa-list me-1"></i>All Orders
-                </a>
-                <a class="nav-link" href="/email-logs">
-                    <i class="fas fa-envelope me-1"></i>Email Logs
+                <a class="nav-link" href="/order-status">
+                    <i class="fas fa-list me-1"></i>Order Status
                 </a>
                 <span class="navbar-text ms-3">
                     Welcome, <span th:text="${user.fullName}">User</span>
@@ -41,7 +38,7 @@
                                 <select class="form-select" id="productId" th:field="*{productId}" required>
                                     <option value="">Choose a product...</option>
                                     <option th:each="product : ${products}" 
-                                            th:value="${product.productId}" 
+                                            th:value="${product.id}" 
                                             th:text="${product.name + ' - $' + product.price}">
                                     </option>
                                 </select>

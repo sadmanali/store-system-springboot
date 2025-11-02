@@ -1,4 +1,4 @@
-package com.example.frontend.dto;
+package com.comp5348.store.dto;
 
 import java.time.LocalDateTime;
 
