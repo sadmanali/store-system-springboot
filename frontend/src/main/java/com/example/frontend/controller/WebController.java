@@ -1,10 +1,8 @@
 package com.example.frontend.controller;
 
-import com.example.frontend.dto.*;
-import com.example.frontend.model.OrderForm;
-import com.example.frontend.model.Product;
-import com.example.frontend.model.User;
-import com.example.frontend.service.StoreApiService;
+import java.util.Arrays;
+import java.util.List;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -14,8 +12,13 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.SessionAttributes;
 
-import java.util.Arrays;
-import java.util.List;
+import com.example.frontend.dto.AvailabilityResponse;
+import com.example.frontend.dto.LoginResponse;
+import com.example.frontend.dto.OrderResponse;
+import com.example.frontend.model.OrderForm;
+import com.example.frontend.model.Product;
+import com.example.frontend.model.User;
+import com.example.frontend.service.StoreApiService;
 
 @Controller
 @SessionAttributes("user")
@@ -101,7 +104,8 @@ public class WebController {
                         model.addAttribute("selectedProduct", selectedProduct);
                         model.addAttribute("quantity", orderForm.getQuantity());
                         model.addAttribute("totalAmount", selectedProduct.getPrice().multiply(java.math.BigDecimal.valueOf(orderForm.getQuantity())));
-                        model.addAttribute("orderId", order.getOrderNumber());
+                        model.addAttribute("orderId", order.getOrderId());
+                        model.addAttribute("orderNumber", order.getOrderNumber());
                         model.addAttribute("orderStatus", order.getStatus());
                         model.addAttribute("message", "Order placed successfully! Confirmation email will be sent automatically.");
                     } else {
@@ -150,7 +154,6 @@ public class WebController {
                 model.addAttribute("orderNumber", order.getOrderNumber());
                 model.addAttribute("status", order.getStatus());
                 model.addAttribute("totalAmount", order.getTotalAmount());
-                model.addAttribute("orderDate", order.getOrderDate());
             } else {
                 model.addAttribute("error", "Order not found.");
             }
@@ -176,6 +179,4 @@ public class WebController {
         }
         return "order-cancelled";
     }
-
-
 }

@@ -2,7 +2,7 @@ package com.comp5348.store.dto;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
-
+import com.fasterxml.jackson.annotation.JsonIgnore;
 public class OrderResponse {
     
     private Long orderId;
@@ -10,6 +10,7 @@ public class OrderResponse {
     private Long userId;
     private String status;
     private BigDecimal totalAmount;
+    @JsonIgnore
     private LocalDateTime orderDate;
     private String message;
     
@@ -43,6 +44,7 @@ public class OrderResponse {
     public BigDecimal getTotalAmount() { return totalAmount; }
     public void setTotalAmount(BigDecimal totalAmount) { this.totalAmount = totalAmount; }
     
+    @JsonIgnore
     public LocalDateTime getOrderDate() { return orderDate; }
     public void setOrderDate(LocalDateTime orderDate) { this.orderDate = orderDate; }
     

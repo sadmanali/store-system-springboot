@@ -3,6 +3,8 @@ package com.comp5348.store.entity;
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+
 @Entity
 @Table(name = "delivery")
 public class Delivery {
@@ -20,15 +22,19 @@ public class Delivery {
     @Column(name = "delivery_id", unique = true, nullable = false, length = 100)
     private String deliveryId;
     
+    @JsonIgnore
     @Column(name = "requested_at", nullable = false)
     private LocalDateTime requestedAt = LocalDateTime.now();
     
+    @JsonIgnore
     @Column(name = "picked_up_at")
     private LocalDateTime pickedUpAt;
     
+    @JsonIgnore
     @Column(name = "in_transit_at")
     private LocalDateTime inTransitAt;
     
+    @JsonIgnore
     @Column(name = "delivered_at")
     private LocalDateTime deliveredAt;
     

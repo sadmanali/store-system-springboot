@@ -2,9 +2,12 @@ package com.comp5348.store.dto;
 
 import java.time.LocalDateTime;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+
 public class EmailResponse {
     private String messageId;
     private String status;
+    @JsonIgnore
     private LocalDateTime timestamp;
 
     // Constructors
@@ -32,7 +35,7 @@ public class EmailResponse {
     public void setStatus(String status) {
         this.status = status;
     }
-
+    @JsonIgnore
     public LocalDateTime getTimestamp() {
         return timestamp;
     }

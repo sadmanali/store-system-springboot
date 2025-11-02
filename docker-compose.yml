@@ -23,7 +23,7 @@ services:
     build: ./store-service
     container_name: store_service
     ports:
-      - "8090:8080"
+      - "8090:8090"
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/storedb
       SPRING_DATASOURCE_USERNAME: storeuser

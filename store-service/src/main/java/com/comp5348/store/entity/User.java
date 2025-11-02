@@ -3,6 +3,8 @@ package com.comp5348.store.entity;
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+
 @Entity
 @Table(name = "users")
 public class User {
@@ -23,6 +25,7 @@ public class User {
     @Column(name = "full_name", nullable = false, length = 100)
     private String fullName;
     
+    @JsonIgnore
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt = LocalDateTime.now();
     

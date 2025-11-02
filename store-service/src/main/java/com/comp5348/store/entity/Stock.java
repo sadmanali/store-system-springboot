@@ -5,6 +5,8 @@ import java.io.Serializable;
 import java.time.LocalDateTime;
 import java.util.Objects;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+
 @Entity
 @Table(name = "stock")
 @IdClass(Stock.StockId.class)
@@ -25,6 +27,7 @@ public class Stock {
     @Column(nullable = false)
     private Integer version = 0;
     
+    @JsonIgnore
     @Column(name = "last_updated", nullable = false)
     private LocalDateTime lastUpdated = LocalDateTime.now();
     
