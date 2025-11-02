@@ -9,11 +9,16 @@
 <body class="bg-light">
     <nav class="navbar navbar-expand-lg navbar-dark bg-primary">
         <div class="container">
-            <a class="navbar-brand" href="/">Store System</a>
+            <a class="navbar-brand" href="/">
+                <i class="fas fa-store me-2"></i>Store System
+            </a>
             <div class="navbar-nav ms-auto">
                 <a class="nav-link" href="/order-form">
                     <i class="fas fa-plus me-1"></i>New Order
                 </a>
+                <span class="navbar-text ms-3" th:if="${user}">
+                    Welcome, <span th:text="${user.fullName}">User</span>
+                </span>
             </div>
         </div>
     </nav>
@@ -64,7 +69,7 @@
             </div>
         </div>
         
-        <div th:unless="${orderId or error}" class="card mt-3">
+        <div th:if="${orderId == null and (error == null or error == '')}" class="card mt-3">
             <div class="card-body text-center">
                 <h5>No Order Selected</h5>
                 <p class="text-muted">Please place an order first to view its status.</p>
