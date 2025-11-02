@@ -151,14 +151,13 @@ public class PaymentService {
             String status = body != null ? (String) body.get("status") : "FAILED";
             String refundId = body != null ? (String) body.get("refundId") : "unknown";
 
-            Payment payment = new Payment();
-            payment.setOrderId(order.getId());
-            payment.setPaymentId("REFUND-" + UUID.randomUUID());
-            payment.setIdempotencyKey(idempotencyKey);
-            payment.setAmount(order.getTotalAmount());
-            payment.setPaymentDate(LocalDateTime.now());
-            payment.setTransactionReference(refundId);
+            // UPDATE existing payment instead of creating new one
+            Payment payment = paymentRepository.findByOrderId(order.getId())
+                    .orElseThrow(() -> new RuntimeException("Payment not found for order: " + order.getId()));
+            
             payment.setStatusCode(status.equalsIgnoreCase("REFUNDED") ? "REFUNDED" : "FAILED");
+            payment.setTransactionReference(refundId);
+            payment.setPaymentDate(LocalDateTime.now());
 
             transactionLogger.log("store-service", "REFUND", order.getOrderNumber(), status,
                     "Refund processed at " + LocalDateTime.now());
@@ -168,15 +167,15 @@ public class PaymentService {
         } catch (HttpClientErrorException | HttpServerErrorException e) {
             transactionLogger.log("store-service", "REFUND", order.getOrderNumber(),
                     "FAILED", "Bank refund error: " + e.getMessage());
-            return createFailedRefund(order, idempotencyKey, "Bank refund error: " + e.getMessage());
+            return updateFailedRefund(order, idempotencyKey, "Bank refund error: " + e.getMessage());
         } catch (ResourceAccessException e) {
             transactionLogger.log("store-service", "REFUND", order.getOrderNumber(),
                     "FAILED", "Bank timeout: " + e.getMessage());
-            return createFailedRefund(order, idempotencyKey, "Bank timeout");
+            return updateFailedRefund(order, idempotencyKey, "Bank timeout");
         } catch (Exception e) {
             transactionLogger.log("store-service", "REFUND", order.getOrderNumber(),
                     "FAILED", "Unexpected refund error: " + e.getMessage());
-            return createFailedRefund(order, idempotencyKey, "Unexpected refund error: " + e.getMessage());
+            return updateFailedRefund(order, idempotencyKey, "Unexpected refund error: " + e.getMessage());
         }
     }
 
@@ -191,7 +190,7 @@ public class PaymentService {
     private Payment handleBankFailureRefund(Order order, Throwable ex) {
         transactionLogger.log("store-service", "REFUND", order.getOrderNumber(),
                 "FAILED", "Fallback triggered: " + ex.getMessage());
-        return createFailedRefund(order, "R-" + order.getId(),
+        return updateFailedRefund(order, "R-" + order.getId(),
                 "Resilience4j fallback: " + ex.getMessage());
     }
 
@@ -208,15 +207,14 @@ public class PaymentService {
         return paymentRepository.save(payment);
     }
 
-    private Payment createFailedRefund(Order order, String idempotencyKey, String errorMessage) {
-        Payment payment = new Payment();
-        payment.setOrderId(order.getId());
-        payment.setPaymentId("REFUND-" + UUID.randomUUID());
-        payment.setIdempotencyKey(idempotencyKey);
-        payment.setAmount(order.getTotalAmount());
-        payment.setPaymentDate(LocalDateTime.now());
+    private Payment updateFailedRefund(Order order, String idempotencyKey, String errorMessage) {
+        Payment payment = paymentRepository.findByOrderId(order.getId())
+                .orElseThrow(() -> new RuntimeException("Payment not found for order: " + order.getId()));
+        
         payment.setStatusCode("FAILED");
         payment.setTransactionReference(errorMessage);
+        payment.setPaymentDate(LocalDateTime.now());
+        
         return paymentRepository.save(payment);
     }
 }
