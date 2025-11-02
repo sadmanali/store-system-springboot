@@ -1,8 +1,16 @@
--- Store System Database Schema
+-- =====================================================
+-- STORE SYSTEM DATABASE INITIALIZATION SCRIPT
 -- COMP5348 Group Project
+-- =====================================================
+-- This script sets up the complete database schema
+-- Run this ONCE when setting up the database
+-- =====================================================
 
--- Drop tables if they exist 
+-- ==================== DROP EXISTING OBJECTS ====================
+
+-- Drop tables in correct order (respecting foreign keys)
 DROP TABLE IF EXISTS bank_transactions CASCADE;
+DROP TABLE IF EXISTS transaction_logs CASCADE;
 DROP TABLE IF EXISTS delivery_event CASCADE;
 DROP TABLE IF EXISTS delivery CASCADE;
 DROP TABLE IF EXISTS payment CASCADE;
@@ -16,6 +24,9 @@ DROP TABLE IF EXISTS order_status_type CASCADE;
 DROP TABLE IF EXISTS payment_status_type CASCADE;
 DROP TABLE IF EXISTS delivery_status_type CASCADE;
 
+-- Drop functions and triggers
+DROP FUNCTION IF EXISTS update_modified_column() CASCADE;
+
 -- ==================== LOOKUP TABLES ====================
 
 CREATE TABLE order_status_type (
@@ -26,12 +37,15 @@ CREATE TABLE order_status_type (
 INSERT INTO order_status_type (code, name) VALUES
     ('PENDING', 'Pending Payment'),
     ('PAID', 'Payment Successful'),
+    ('PAYMENT_FAILED', 'Payment Failed'),
     ('PICKUP_REQUESTED', 'Delivery Pickup Requested'),
     ('SHIPPED', 'Shipped from Warehouse'),
     ('IN_TRANSIT', 'In Transit to Customer'),
     ('DELIVERED', 'Delivered'),
     ('CANCELLED', 'Cancelled'),
-    ('REFUNDED', 'Refunded');
+    ('REFUNDED', 'Refunded'),
+    ('REFUND_PENDING', 'Refund in Progress'),
+    ('LOST', 'Package lost during delivery');
 
 CREATE TABLE payment_status_type (
     code VARCHAR(20) PRIMARY KEY,
@@ -149,6 +163,7 @@ CREATE TABLE delivery_event (
     meta TEXT
 );
 
+-- Bank transactions table (for Bank Service)
 CREATE TABLE bank_transactions (
     id               BIGSERIAL PRIMARY KEY,
     order_id         BIGINT NOT NULL,
@@ -162,7 +177,8 @@ CREATE TABLE bank_transactions (
     created_at       TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-CREATE TABLE IF NOT EXISTS transaction_logs (
+-- Transaction logs table
+CREATE TABLE transaction_logs (
     id SERIAL PRIMARY KEY,
     service_name VARCHAR(50),
     transaction_type VARCHAR(50),
@@ -179,19 +195,53 @@ CREATE INDEX idx_orders_status_code ON orders(status_code);
 CREATE INDEX idx_order_item_order_id ON order_item(order_id);
 CREATE INDEX idx_delivery_event_order_id ON delivery_event(order_id);
 CREATE INDEX idx_delivery_event_occurred_at ON delivery_event(occurred_at);
-CREATE INDEX IF NOT EXISTS idx_bank_txn_order ON bank_transactions(order_id);
+CREATE INDEX idx_bank_txn_order ON bank_transactions(order_id);
+CREATE INDEX idx_bank_txn_idempotency ON bank_transactions(idempotency_key);
+
+-- ==================== TRIGGERS AND FUNCTIONS ====================
+
+-- Function to update last_updated timestamp
+CREATE OR REPLACE FUNCTION update_modified_column()
+RETURNS TRIGGER AS $$
+BEGIN
+    NEW.last_updated = CURRENT_TIMESTAMP;
+    RETURN NEW;
+END;
+$$ language 'plpgsql';
+
+-- Trigger on stock table
+CREATE TRIGGER update_stock_modtime
+    BEFORE UPDATE ON stock
+    FOR EACH ROW
+    EXECUTE FUNCTION update_modified_column();
+
+-- Function to update orders.updated_at timestamp
+CREATE OR REPLACE FUNCTION update_orders_modified_column()
+RETURNS TRIGGER AS $$
+BEGIN
+    NEW.updated_at = CURRENT_TIMESTAMP;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+-- Trigger on orders table
+CREATE TRIGGER update_orders_modtime
+    BEFORE UPDATE ON orders
+    FOR EACH ROW
+    EXECUTE FUNCTION update_orders_modified_column();
 
 -- ==================== SAMPLE DATA ====================
 
--- Insert test user (password: COMP5348, hashed with BCrypt)
--- BCrypt hash for "COMP5348"
+-- Insert test user
+-- Username: customer
+-- Password: COMP5348 (BCrypt hashed)
 INSERT INTO users (username, password_hash, email, full_name) VALUES
-    ('customer', '$2a$10$hibMvQjvyhaElVejbhzr9uklBCR512MQL3sIysFtgMqv/4BF326nC', 'customer@example.com', 'Test Customer');
+    ('customer', '$2a$12$DJZL9PcZaLpADtajqoMV9.Vs9VkFMScVDTg/5t5/0uLZa179AOMHS', 'customer@example.com', 'Test Customer');
 
 -- Insert sample products
 INSERT INTO product (sku, name, description, price, category) VALUES
-    ('LAPTOP-001', 'MacBook Pro 16"', 'Apple MacBook Pro with M3 chip', 3499.00, 'Electronics'),
     ('PHONE-001', 'iPhone 15 Pro', 'Latest iPhone with A17 Pro chip', 1499.00, 'Electronics'),
+    ('LAPTOP-001', 'MacBook Pro 16"', 'Apple MacBook Pro with M3 chip', 3499.00, 'Electronics'),
     ('TABLET-001', 'iPad Air', 'iPad Air with M2 chip', 799.00, 'Electronics'),
     ('WATCH-001', 'Apple Watch Series 9', 'Smartwatch with health tracking', 599.00, 'Electronics'),
     ('HEADPHONE-001', 'AirPods Pro', 'Noise cancelling earbuds', 349.00, 'Audio');
@@ -205,36 +255,20 @@ INSERT INTO warehouse (name, address, city, postal_code) VALUES
 -- Insert stock (distribute products across warehouses)
 INSERT INTO stock (warehouse_id, product_id, quantity, version) VALUES
     -- Sydney warehouse
-    (1, 1, 10, 0), -- 10 MacBooks
-    (1, 2, 25, 0), -- 25 iPhones
-    (1, 3, 15, 0), -- 15 iPads
+    (1, 1, 100, 0), -- 100 iPhones
+    (1, 2, 50, 0),  -- 50 MacBooks
+    (1, 3, 75, 0),  -- 75 iPads
     -- Melbourne warehouse
-    (2, 1, 5, 0),  -- 5 MacBooks
-    (2, 4, 20, 0), -- 20 Apple Watches
-    (2, 5, 30, 0), -- 30 AirPods
+    (2, 1, 50, 0),  -- 50 iPhones
+    (2, 4, 200, 0), -- 200 Apple Watches
+    (2, 5, 150, 0), -- 150 AirPods
     -- Brisbane warehouse
-    (3, 2, 15, 0), -- 15 iPhones
-    (3, 3, 10, 0), -- 10 iPads
-    (3, 5, 25, 0); -- 25 AirPods
+    (3, 2, 25, 0),  -- 25 MacBooks
+    (3, 3, 50, 0),  -- 50 iPads
+    (3, 5, 100, 0); -- 100 AirPods
 
--- ==================== TRIGGERS ====================
-
--- Update orders.updated_at on any change
-CREATE OR REPLACE FUNCTION update_modified_column()
-RETURNS TRIGGER AS $$
-BEGIN
-    NEW.updated_at = CURRENT_TIMESTAMP;
-    RETURN NEW;
-END;
-$$ LANGUAGE plpgsql;
-
-CREATE TRIGGER update_orders_modtime
-    BEFORE UPDATE ON orders
-    FOR EACH ROW
-    EXECUTE FUNCTION update_modified_column();
-
--- Update stock.last_updated on any change
-CREATE TRIGGER update_stock_modtime
-    BEFORE UPDATE ON stock
-    FOR EACH ROW
-    EXECUTE FUNCTION update_modified_column();
+-- =====================================================
+-- INITIALIZATION COMPLETE
+-- Database schema created successfully
+-- Default user: customer / COMP5348
+-- =====================================================

@@ -1,18 +1,26 @@
 package com.example.frontend.service;
 
-import com.example.frontend.dto.*;
-import com.example.frontend.model.Product;
+import java.util.Arrays;
+import java.util.List;
+import java.util.UUID;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.http.*;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestTemplate;
 
-import java.util.Arrays;
-import java.util.List;
-import java.util.UUID;
+import com.example.frontend.dto.AvailabilityResponse;
+import com.example.frontend.dto.CreateOrderRequest;
+import com.example.frontend.dto.LoginRequest;
+import com.example.frontend.dto.LoginResponse;
+import com.example.frontend.dto.OrderResponse;
+import com.example.frontend.model.Product;
 
 @Service
 public class StoreApiService {
@@ -152,6 +160,23 @@ public class StoreApiService {
             logger.error("Error calling Store Service cancel order API: {}", e.getMessage());
         }
         return false;
+    }
+
+    // ==================== EMAIL LOGS ====================
+
+    public String getEmailLogs() {
+        try {
+            String url = storeServiceUrl + "/email-logs";
+            logger.info("Calling store service email logs API: {}", url);
+            ResponseEntity<String> response = restTemplate.getForEntity(url, String.class);
+            if (response.getStatusCode().is2xxSuccessful()) {
+                logger.info("Email logs retrieved successfully");
+                return response.getBody();
+            }
+        } catch (Exception e) {
+            logger.error("Error calling Store Service email logs API: {}", e.getMessage());
+        }
+        return "[]";
     }
     
 }

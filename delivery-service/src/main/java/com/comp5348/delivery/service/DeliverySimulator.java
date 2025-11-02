@@ -16,8 +16,8 @@ import java.util.Random;
 @Component
 public class DeliverySimulator {
   private static final Logger log = LoggerFactory.getLogger(DeliverySimulator.class);
-  //private static final double LOSS_RATE = 0.05;
-  private static final double LOSS_RATE = 1.0;
+  private static final double LOSS_RATE = 0.05;
+  //private static final double LOSS_RATE = 1.0;
   private final Random rnd = new Random();
 
   private final DeliveryController controller;

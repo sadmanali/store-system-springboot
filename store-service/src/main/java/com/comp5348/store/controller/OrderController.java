@@ -3,6 +3,7 @@ package com.comp5348.store.controller;
 import com.comp5348.store.dto.CreateOrderRequest;
 import com.comp5348.store.dto.OrderResponse;
 import com.comp5348.store.entity.Order;
+import com.comp5348.store.repository.OrderRepository;
 import com.comp5348.store.service.OrderService;
 import jakarta.validation.Valid;
 import org.slf4j.Logger;
@@ -10,7 +11,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-
+import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -20,9 +21,11 @@ public class OrderController {
     
     private static final Logger log = LoggerFactory.getLogger(OrderController.class);
     private final OrderService orderService;
+    private final OrderRepository orderRepository;
     
-    public OrderController(OrderService orderService) {
+    public OrderController(OrderService orderService, OrderRepository orderRepository) {
         this.orderService = orderService;
+        this.orderRepository = orderRepository;
     }
     
     @PostMapping
@@ -57,18 +60,41 @@ public class OrderController {
     }
     
     @GetMapping("/{id}")
-    public ResponseEntity<Order> getOrderById(@PathVariable Long id) {
+    public ResponseEntity<OrderResponse> getOrder(@PathVariable Long id) {
         log.info("GET /orders/{} - Fetching order", id);
         return orderService.getOrderById(id)
-                .map(ResponseEntity::ok)
+                .map(order -> {
+                    OrderResponse response = new OrderResponse();
+                    response.setOrderId(order.getId());
+                    response.setOrderNumber(order.getOrderNumber());
+                    response.setUserId(order.getUserId());
+                    response.setStatus(order.getStatusCode());
+                    response.setTotalAmount(order.getTotalAmount());
+                    return ResponseEntity.ok(response);
+                })
                 .orElse(ResponseEntity.notFound().build());
+    }
+
+    @GetMapping
+    public ResponseEntity<List<Order>> getAllOrders() {
+        log.info("GET /orders - Fetching all orders");
+        List<Order> orders = orderRepository.findAll();
+        return ResponseEntity.ok(orders);
     }
     
     @GetMapping("/number/{orderNumber}")
-    public ResponseEntity<Order> getOrderByNumber(@PathVariable String orderNumber) {
+    public ResponseEntity<OrderResponse> getOrderByNumber(@PathVariable String orderNumber) {
         log.info("GET /orders/number/{} - Fetching order by number", orderNumber);
         return orderService.getOrderByOrderNumber(orderNumber)
-                .map(ResponseEntity::ok)
+                .map(order -> {
+                    OrderResponse response = new OrderResponse();
+                    response.setOrderId(order.getId());
+                    response.setOrderNumber(order.getOrderNumber());
+                    response.setUserId(order.getUserId());
+                    response.setStatus(order.getStatusCode());
+                    response.setTotalAmount(order.getTotalAmount());
+                    return ResponseEntity.ok(response);
+                })
                 .orElse(ResponseEntity.notFound().build());
     }
     

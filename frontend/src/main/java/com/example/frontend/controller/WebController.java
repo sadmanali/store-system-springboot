@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.bind.annotation.SessionAttributes;
 
 import com.example.frontend.dto.LoginResponse;
@@ -21,9 +22,13 @@ import com.example.frontend.service.StoreApiService;
 
 import jakarta.servlet.http.HttpSession;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 @Controller
 @SessionAttributes("user")
 public class WebController {
+
+    private static final Logger logger = LoggerFactory.getLogger(WebController.class);
 
     @Autowired
     private StoreApiService storeApiService;
@@ -177,5 +182,27 @@ public class WebController {
             model.addAttribute("error", "Order cancellation service unavailable: " + e.getMessage());
         }
         return "order-cancelled";
+    }
+
+    @GetMapping("/email-logs")
+    public String emailLogs(Model model) {
+        try {
+            String jsonResponse = storeApiService.getEmailLogs();
+            
+            // Parse JSON to list of email objects
+            com.fasterxml.jackson.databind.ObjectMapper mapper = new com.fasterxml.jackson.databind.ObjectMapper();
+            mapper.registerModule(new com.fasterxml.jackson.datatype.jsr310.JavaTimeModule());
+            
+            List<java.util.Map<String, Object>> emails = mapper.readValue(
+                jsonResponse, 
+                new com.fasterxml.jackson.core.type.TypeReference<List<java.util.Map<String, Object>>>() {}
+            );
+            
+            model.addAttribute("emails", emails);
+        } catch (Exception e) {
+            logger.error("Error fetching email logs: {}", e.getMessage());
+            model.addAttribute("emails", java.util.Collections.emptyList());
+        }
+        return "email-logs";
     }
 }

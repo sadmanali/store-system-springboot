@@ -42,8 +42,8 @@ store-system/
 ### 1. Clone the Repository
 
 ```bash
-git clone https://github.sydney.edu.au/COMP4348-5348-2025/Tutorial-XX-Group-XX.git
-cd Tutorial-XX-Group-XX
+git clone https://github.sydney.edu.au/COMP4348-5348-2025/Tutorial-10-Group-02-Project.git
+cd Tutorial-10-Group-02-Project
 ```
 
 ### 2. Start All Services with Docker Compose
@@ -75,6 +75,7 @@ curl http://localhost:8081/actuator/health
 ### 4. Access the Application
 
 - **Frontend:** http://localhost:8080
+  
 - **Store API Docs:** http://localhost:8080/swagger-ui.html
 - **Database:** 
   - Host: localhost:5432
@@ -82,13 +83,40 @@ curl http://localhost:8081/actuator/health
   - Username: storeuser
   - Password: storepass
 
+## Project Structure
+```
+store-system/
+├── store-service/          # Main orchestrator
+├── bank-service/           # Payment service
+├── delivery-service/       # Shipping service
+├── email-service/          # Notification service
+├── frontend/               # Web UI
+├── docker-compose.yml      # Service orchestration
+├── init.sql               # Database schema
+├── README.md              # This file
+└── TESTING.md             # Test scenarios
+```
+
+## Key Features
+
+- ✅ Saga orchestration pattern
+- ✅ Compensation logic (refunds)
+- ✅ Idempotency handling
+- ✅ Circuit breaker pattern
+- ✅ Retry mechanism
+- ✅ Email notifications
+- ✅ Transaction logging
+
 ### 5. Test Login
 
 **Credentials:**
 - Username: `customer`
 - Password: `COMP5348`
 
+
 ## Development Workflow
+
+
 
 ### Running Individual Services Locally
 

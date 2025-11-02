@@ -147,12 +147,15 @@ public class DeliveryCallbackService {
                 break;
             case "LOST":
                 newOrderStatus = "LOST";
-                // Trigger refund for lost package (in separate transaction)
+                // Trigger refund for lost package
                 try {
                     handleLostPackage(order);
+                    // Update order to REFUNDED after refund completes
+                    newOrderStatus = "REFUNDED";
                 } catch (Exception e) {
-                    log.error("Refund processing failed but order marked as LOST: orderId={}, error={}", 
+                    log.error("Refund processing failed: orderId={}, error={}", 
                             orderId, e.getMessage());
+                    newOrderStatus = "REFUND_PENDING";
                 }
                 break;
         }
@@ -187,9 +190,6 @@ public class DeliveryCallbackService {
             
             if ("REFUNDED".equals(refundPayment.getStatusCode())) {
                 log.info("Refund successful for lost package: orderId={}", order.getId());
-                order.setStatusCode("REFUNDED");
-                order.setUpdatedAt(LocalDateTime.now());
-                orderRepository.save(order);
                 
                 // Send email to customer about lost package and refund
                 try {
@@ -202,9 +202,7 @@ public class DeliveryCallbackService {
                 }
             } else {
                 log.error("Refund failed for lost package: orderId={}", order.getId());
-                order.setStatusCode("REFUND_PENDING");
-                order.setUpdatedAt(LocalDateTime.now());
-                orderRepository.save(order);
+                throw new RuntimeException("Refund returned status: " + refundPayment.getStatusCode());
             }
             
         } catch (Exception e) {
