@@ -181,7 +181,7 @@ public class WebController {
         } catch (Exception e) {
             model.addAttribute("error", "Order cancellation service unavailable: " + e.getMessage());
         }
-        return "order-cancelled";
+        return "redirect:/order-status?orderId=" + orderId + "&msg=cancelled";
     }
 
     @GetMapping("/email-logs")
