@@ -17,6 +17,9 @@
                 <a class="nav-link" href="/order-status">
                     <i class="fas fa-list me-1"></i>Order Status
                 </a>
+                <a class="nav-link" href="/email-logs">
+                    <i class="fas fa-envelope-open me-1"></i>Email Logs
+                </a>
                 <span class="navbar-text ms-3">
                     Welcome, <span th:text="${user.fullName}">User</span>
                 </span>
@@ -53,6 +56,9 @@
                             <div class="d-grid gap-2 d-md-flex justify-content-md-end">
                                 <a href="/order-status" class="btn btn-outline-secondary me-md-2">
                                     <i class="fas fa-list me-2"></i>View Order Status
+                                </a>
+                                <a href="/email-logs" class="btn btn-outline-info me-md-2">
+                                    <i class="fas fa-envelope-open me-2"></i>Email Logs
                                 </a>
                                 <button type="submit" class="btn btn-primary">
                                     <i class="fas fa-check me-2"></i>Place Order
