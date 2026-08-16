@@ -42,8 +42,8 @@ store-system/
 ### 1. Clone the Repository
 
 ```bash
-git clone https://github.sydney.edu.au/COMP4348-5348-2025/Tutorial-10-Group-02-Project.git
-cd Tutorial-10-Group-02-Project
+git clone https://github.com/sadmanali/store-system-springboot.git
+cd store-system-springboot
 ```
 
 ### 2. Start All Services with Docker Compose
